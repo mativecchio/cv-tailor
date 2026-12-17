@@ -1,0 +1,33 @@
+import { useState } from 'react';
+import type { SettingsDeps } from '../settings/model';
+import { SettingsView } from '../settings/SettingsView';
+import type { TailorDeps } from '../tailor/model';
+import { TailorView } from '../tailor/TailorView';
+import { useTailorViewModel } from '../tailor/useTailorViewModel';
+
+/** Raíz del sidepanel. El estado del CV vive aquí para no perderse al abrir Ajustes. */
+export function App({ deps }: { deps: SettingsDeps & TailorDeps }) {
+  const [inSettings, setInSettings] = useState(false);
+  const tailor = useTailorViewModel(deps);
+
+  const closeSettings = () => {
+    setInSettings(false);
+    void tailor.refreshProfile();
+  };
+
+  return (
+    <main>
+      <header className="row">
+        <h1>CV Tailor</h1>
+        <button
+          type="button"
+          disabled={tailor.state.busy !== null}
+          onClick={inSettings ? closeSettings : () => setInSettings(true)}
+        >
+          {inSettings ? 'Volver' : 'Ajustes'}
+        </button>
+      </header>
+      {inSettings ? <SettingsView deps={deps} /> : <TailorView vm={tailor} onOpenSettings={() => setInSettings(true)} />}
+    </main>
+  );
+}

@@ -1,0 +1,100 @@
+# CV Tailor — Spec
+
+Extensión de Chrome que, desde una oferta abierta en el navegador, genera un CV adaptado a esa oferta (sin inventar experiencia) y, en fase 2, propone cómo rellenar el formulario de candidatura para que el usuario lo confirme campo a campo.
+
+## Principios
+
+1. **Nunca inventar.** Cada bullet del CV generado referencia un `sourceId` del perfil maestro. Si menciona una tecnología que no está en su bullet fuente ni en `extraSkills`, se descarta (`guardTailoredCV`).
+2. **Hablar el idioma del ATS.** Usar la forma literal de la oferta ("React-Native", "TS") y añadir una variante entre paréntesis una sola vez. Nada de keywords ocultas ni listas de sinónimos.
+3. **Humano en el loop.** Nada se envía solo. El submit lo pulsa siempre el usuario.
+4. **Determinista donde se pueda.** El LLM extrae y redacta. El matching, la validación y el score son código puro con tests.
+
+## Arquitectura
+
+Hexagonal. El dominio no conoce ni Chrome ni el LLM.
+
+```
+src/
+  domain/
+    model.ts                 JobPosting, MasterProfile, RequirementMatch, TailoredCV
+    tech/aliases.ts          catálogo de tecnologías y variantes
+    tech/normalizer.ts       findMentions, resolve, containsLiteral, formatForCv
+    requirement-matcher.ts   oferta × perfil → RequirementMatch[]
+    cv/tailored-cv-guard.ts  anti-alucinación
+    cv/cv-file-name.ts       nombre del PDF
+    ats-scorer.ts            simulación de ATS literal
+  application/
+    ports.ts                 PageReaderPort, LLMPort, PdfRendererPort, StoragePort, DownloadPort…
+    tailor-cv-for-posting.ts caso de uso fase 1, por pasos: analyze, generate, review, download
+  adapters/llm/              ClaudeLLMAdapter, StoredKeyLLM (lee la key guardada), prompts y schemas zod
+  adapters/page/             DomPageReader
+  adapters/storage/          ChromeStorage y validación del perfil
+  adapters/pdf/              ReactPdfRenderer; `cv-lines.ts` es la fuente común del PDF y del texto plano
+  adapters/download/         BrowserDownloader
+  ui/sidepanel/              punto de entrada React y composición de dependencias
+  ui/settings/               API key y perfil
+  ui/tailor/                 Analizar → Revisar → Descargar
+  background.ts              abre el sidepanel desde el icono
+```
+
+## Fase 1: Oferta → CV adaptado + score ATS ✅ (falta probarla con la API real)
+
+### Historias
+
+- **H1.** Como usuario, con una oferta abierta, pulso "Analizar" y veo los requisitos separados en must y nice, cada uno marcado como ✓ (lo tengo, con evidencia) o ✗.
+- **H2.** Pulso "Generar CV" y obtengo una vista previa del CV adaptado: headline, summary, skills en la forma de la oferta y bullets reordenados y reescritos.
+- **H3.** Veo los bullets, el titular o el summary que el guard rechazó y el motivo.
+- **H4.** Veo el score ATS (`must x/y · nice x/y`) con sugerencias del tipo "aparece como RTK → usa *Redux Toolkit (RTK)*".
+- **H5.** Edito el texto, regenero el PDF y lo descargo como `CV_<Nombre>_<Empresa>.pdf`.
+- **H6.** Se guarda en el historial: oferta, CV y fecha.
+
+### Criterios de aceptación
+
+- [x] Las variantes de una tecnología resuelven al mismo canónico (React.js, ReactJS y "react js" → `react`).
+- [x] Las siglas ambiguas (TS, RN, Node, SOLID…) solo cuentan en mayúsculas exactas y como palabra completa.
+- [x] "React Native" no cuenta también como "React" (gana la coincidencia más larga).
+- [x] Un requisito solo es `inProfile` si hay un bullet o una `extraSkill` que lo respalde.
+- [x] El guard rechaza bullets sin fuente, bullets colocados en otra experiencia y tecnologías inventadas.
+- [x] El guard rechaza también los requisitos de la oferta que la fuente no respalda, aunque no estén en el catálogo.
+- [x] Los términos fuera del catálogo se buscan como palabra completa: "Java" no se da por cumplido con "JavaScript".
+- [x] Si el titular o el summary mencionan una tecnología que no está en el perfil, se usa el texto original del perfil y se informa del rechazo.
+- [x] El score solo cuenta coincidencias literales y propone el arreglo de variantes.
+- [x] `ClaudeLLMAdapter`: `extractPosting` y `tailorCV` con tool use o JSON schema, validado con zod.
+- [x] Scaffold de la extensión (Vite + CRXJS + React): compila y declara el sidepanel.
+- [x] `DomPageReader`: texto principal de la página (Readability), sin nav ni footer.
+- [x] `ReactPdfRenderer`: plantilla ATS-safe (1 columna, sin tablas ni iconos, títulos estándar, fechas MM/YYYY) que devuelve PDF + texto plano.
+- [x] `ChromeStorage`: perfil maestro e historial en `chrome.storage.local`.
+- [x] El perfil importado se valida: indica cada campo erróneo y rechaza claves desconocidas e ids repetidos.
+- [x] Ajustes: guardar o borrar la API key e importar el perfil, con los errores por campo.
+- [x] Sidepanel: Analizar → Revisar → Descargar.
+- [x] Analizar no genera el CV: son dos llamadas al LLM separadas.
+- [x] La descarga usa siempre el texto que hay en pantalla y guarda esa versión en el historial (una entrada por análisis).
+- [x] Si una edición menciona algo que el perfil no respalda, avisa pero no la borra.
+- [x] Al volver de Ajustes se recalculan requisitos y score con el perfil nuevo, sin llamar al LLM.
+- [ ] Opcional: exportar `.docx`.
+
+### Prompt de `tailorCV` (requisitos)
+
+- Entrada: posting, profile y matches (solo los `inProfile`, con sus `sourceIds`).
+- Salida: `TailoredCV`. Cada bullet lleva `sourceId`.
+- Reglas: reescribir usando la forma literal de la oferta, priorizar bullets que cubran must, máximo 4–5 bullets por experiencia, sin superlativos vacíos, idioma = `posting.language`.
+- El summary formula la calidad como aspiración ("what I aim for"), no como afirmación.
+
+## Fase 2: Formularios con confirmación
+
+- Adapters por ATS: Greenhouse, Lever, Ashby, Workable, Teamtailor. Filler genérico (labels + LLM) como fallback.
+- `ProposeFormFill` → tabla campo → valor propuesto → el usuario edita o aprueba cada fila → `ApplyFormFill`.
+- Escritura compatible con React (setter nativo + eventos `input` y `change`). CV adjunto vía `DataTransfer`.
+- **Nunca** clicar submit.
+- Fuera de alcance: Workday, iframes de terceros y LinkedIn Easy Apply (sus ToS lo prohíben; ahí solo se proponen los valores para copiar).
+
+## Fase 3
+
+- Preguntas abiertas ("Why us?") redactadas con el contexto de la oferta.
+- Historial y seguimiento de candidaturas.
+- Ampliar el catálogo de aliases con las ofertas reales que vayan saliendo.
+
+## Decisiones tomadas
+
+- La API key se guarda en `chrome.storage.local`, sin cifrar: uso personal. Para distribuir la extensión haría falta un proxy.
+- El perfil maestro se importa como JSON desde la UI y se guarda en `chrome.storage.local`. Formato: `profile.example.json`.

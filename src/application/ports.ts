@@ -1,0 +1,76 @@
+import type { JobPosting, MasterProfile, RequirementMatch, TailoredCV } from '../domain/model';
+
+export type PageReadErrorKind =
+  | 'no-access' // página restringida (chrome://) o sin permiso sobre la pestaña
+  | 'empty';
+
+export class PageReadError extends Error {
+  override readonly name = 'PageReadError';
+  constructor(readonly kind: PageReadErrorKind, message: string, options?: ErrorOptions) {
+    super(message, options);
+  }
+}
+
+/** Lee la pestaña actual. Si falla, lanza PageReadError. */
+export interface PageReaderPort {
+  readCurrentPage(): Promise<{ url: string; title: string; text: string }>;
+}
+
+export type LLMErrorKind =
+  | 'missing-key' // aún no hay API key guardada
+  | 'auth' // API key inválida o sin permisos
+  | 'rate-limit'
+  | 'bad-request'
+  | 'unavailable' // red o servidor
+  | 'refusal' // el modelo se negó a responder
+  | 'truncated' // la respuesta llegó al límite de tokens
+  | 'invalid-output'; // no es JSON o no cumple el schema
+
+/** Único error que sale de un LLMPort: la UI no necesita conocer el SDK. */
+export class LLMError extends Error {
+  override readonly name = 'LLMError';
+  constructor(readonly kind: LLMErrorKind, message: string, options?: ErrorOptions) {
+    super(message, options);
+  }
+}
+
+/** LLM (Claude API). Devuelve JSON validado contra schema; si falla, lanza LLMError. */
+export interface LLMPort {
+  extractPosting(page: { url: string; title: string; text: string }): Promise<JobPosting>;
+  tailorCV(input: { posting: JobPosting; profile: MasterProfile; matches: RequirementMatch[] }): Promise<TailoredCV>;
+}
+
+export interface PdfRendererPort {
+  render(cv: TailoredCV, profile: MasterProfile): Promise<{ pdf: Blob; text: string }>;
+}
+
+/** Entrega un archivo al usuario. */
+export interface DownloadPort {
+  save(file: Blob, fileName: string): void;
+}
+
+export interface ApiKeyPort {
+  loadApiKey(): Promise<string | null>;
+  saveApiKey(key: string): Promise<void>;
+  deleteApiKey(): Promise<void>;
+}
+
+export class ProfileError extends Error {
+  override readonly name = 'ProfileError';
+  constructor(
+    readonly kind: 'missing' | 'invalid',
+    /** Un mensaje por problema, listo para mostrar. */
+    readonly issues: string[],
+    options?: ErrorOptions,
+  ) {
+    super(issues.join('\n'), options);
+  }
+}
+
+export interface StoragePort {
+  /** Lanza ProfileError si no hay perfil o no cumple el formato. */
+  loadProfile(): Promise<MasterProfile>;
+  saveProfile(profile: MasterProfile): Promise<void>;
+  /** Guardar otra vez con la misma oferta y `createdAt` reemplaza la entrada. */
+  saveApplication(entry: { posting: JobPosting; cv: TailoredCV; createdAt: string }): Promise<void>;
+}

@@ -1,0 +1,35 @@
+{
+  "name": "Ada Ejemplo",
+  "headline": "Senior Frontend Developer",
+  "contact": {
+    "email": "ada@example.com",
+    "phone": "+34 600 000 000",
+    "location": "Barcelona",
+    "linkedin": "https://www.linkedin.com/in/ejemplo",
+    "github": "https://github.com/ejemplo"
+  },
+  "summary": "Frontend developer focused on React and React Native.",
+  "experiences": [
+    {
+      "id": "acme",
+      "company": "Acme",
+      "role": "Frontend Developer",
+      "start": "01/2024",
+      "bullets": [
+        { "id": "acme-1", "text": "Built booking flows in React and TypeScript" },
+        { "id": "acme-2", "text": "Set up CI/CD with GitHub Actions" }
+      ]
+    },
+    {
+      "id": "globex",
+      "company": "Globex",
+      "role": "Mobile Developer",
+      "start": "03/2021",
+      "end": "12/2023",
+      "bullets": [{ "id": "globex-1", "text": "Developed React Native apps with Redux Toolkit" }]
+    }
+  ],
+  "extraSkills": ["Expo", "Docker"],
+  "languages": [{ "name": "English", "level": "B2" }],
+  "education": [{ "title": "Computer Science", "institution": "Universidad de Ejemplo", "year": "2018" }]
+}

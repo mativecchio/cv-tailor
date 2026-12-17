@@ -1,0 +1,37 @@
+import type { ApiKeyPort, StoragePort } from '../../application/ports';
+import type { MasterProfile } from '../../domain/model';
+
+export interface SettingsDeps {
+  storage: Pick<StoragePort, 'loadProfile' | 'saveProfile'> & ApiKeyPort;
+  /** Lanza ProfileError si el archivo no es válido. */
+  parseProfileJson(json: string): MasterProfile;
+}
+
+export interface SettingsState {
+  loading: boolean;
+  hasApiKey: boolean;
+  keyDraft: string;
+  keyError: string | null;
+  profileSummary: string | null;
+  profileIssues: string[];
+  /** Cambia en cada importación para vaciar el selector: permite reelegir el mismo archivo. */
+  importCount: number;
+}
+
+export const initialState: SettingsState = {
+  loading: true,
+  hasApiKey: false,
+  keyDraft: '',
+  keyError: null,
+  profileSummary: null,
+  profileIssues: [],
+  importCount: 0,
+};
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export function summarize(profile: MasterProfile): string {
+  const bullets = profile.experiences.reduce((n, e) => n + e.bullets.length, 0);
+  const experiences = count(profile.experiences.length, 'experiencia', 'experiencias');
+  return `${profile.name}: ${experiences}, ${count(bullets, 'bullet', 'bullets')}.`;
+}
