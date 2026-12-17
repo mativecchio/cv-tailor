@@ -170,3 +170,43 @@ export async function fillFormInPage(
   };
   return [...checks.map((c) => c()), ...fileResult()];
 }
+
+/*
+ * Modo debugger. Se evalúan en la página con Runtime.evaluate: tampoco pueden usar
+ * nada de fuera de su cuerpo. Devuelven coordenadas para que los clics sean reales.
+ */
+
+/** Centro del desplegable, tras llevarlo a la vista; null si no está. */
+export function locateInPage(key: string): { x: number; y: number } | null {
+  const [kind, name = ''] = key.split(/:(.*)/s);
+  const el = kind === 'id' ? document.getElementById(name) : document.getElementsByName(name)[0];
+  if (!el) return null;
+  // El <input> de estos desplegables puede medir 3 px: se pulsa el control entero.
+  const target = el.closest('.select__control, [class*="control"]') ?? el;
+  // 'instant': con scroll suave, la posición se mediría antes de llegar.
+  target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+  const r = target.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+/** Centro de la opción cuyo texto coincide exactamente (sin mayúsculas ni acentos); null si no hay. */
+export function findOptionInPage(key: string, value: string): { x: number; y: number } | null {
+  const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const [kind, name = ''] = key.split(/:(.*)/s);
+  const el = kind === 'id' ? document.getElementById(name) : document.getElementsByName(name)[0];
+  const listbox = el && document.getElementById(el.getAttribute('aria-controls') ?? '');
+  if (!listbox) return null;
+  const option = [...listbox.querySelectorAll('[role="option"], [id*="-option-"]')].find((o) => norm(o.textContent ?? '') === norm(value));
+  if (!option) return null;
+  option.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+  const r = option.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+/** Texto que muestra el desplegable después de elegir. */
+export function chosenValueInPage(key: string): string {
+  const [kind, name = ''] = key.split(/:(.*)/s);
+  const el = kind === 'id' ? document.getElementById(name) : document.getElementsByName(name)[0];
+  const control = el?.closest('.select__control, [class*="control"]') ?? el?.parentElement;
+  return (control?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}

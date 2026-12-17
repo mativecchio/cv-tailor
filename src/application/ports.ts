@@ -68,6 +68,19 @@ export interface AnswersPort {
   deleteAnswer(question: string): Promise<void>;
 }
 
+/**
+ * Elige opciones en desplegables propios del ATS con eventos reales. Solo existe en la
+ * versión con permiso `debugger`, y solo se usa si el usuario activa el modo en Ajustes.
+ */
+export interface CustomFieldPort {
+  choose(entries: FillEntry[]): Promise<FillResult[]>;
+}
+
+export interface DebuggerModePort {
+  load(): Promise<boolean>;
+  save(on: boolean): Promise<void>;
+}
+
 /** Entrega un archivo al usuario. */
 export interface DownloadPort {
   save(file: Blob, fileName: string): void;

@@ -98,7 +98,7 @@ src/
 - [x] Respuestas guardadas: el usuario marca "Recordar" y se proponen cuando otra oferta hace la misma pregunta. Se ven y se borran en Ajustes. En un select solo se propone si la respuesta está entre las opciones.
 - [x] Desplegables propios del ATS (Greenhouse) y casillas múltiples: se muestran con la respuesta guardada para que el usuario la elija en la página. Greenhouse ignora los eventos que no vienen del usuario, así que la extensión no puede elegir por él.
 - [x] Lever: etiquetas desde `.application-label` y obligatorios marcados con ✱.
-- [ ] Modo debugger opcional para los desplegables propios (ver "Decisiones tomadas").
+- [x] Modo debugger para los desplegables propios: solo en la versión `npm run build:debugger`, apagado por defecto en Ajustes y con la explicación del permiso. Elige con clics reales la opción exacta aprobada; si no está, cierra el menú sin elegir. Apagado, se eligen a mano. Probado en Greenhouse real.
 - [ ] Probado en Ashby, Workable y Teamtailor.
 - [ ] Formularios dentro de iframes de otro dominio (`activeTab` solo da acceso a la página principal).
 
@@ -123,5 +123,5 @@ La UI avisa de que algunos formularios suben el CV al adjuntarlo.
 ## Decisiones tomadas
 
 - La API key se guarda en `chrome.storage.local`, sin cifrar: uso personal. Para distribuir la extensión haría falta un proxy.
-- `debugger` no puede ser permiso opcional (comprobado en Chrome 159: `chrome.permissions.request` lo rechaza). Un modo que rellene los desplegables propios exigiría declararlo en el manifest, con aviso al instalar y la barra "está depurando este navegador" al usarlo. Pendiente de decidir cómo ofrecerlo.
+- `debugger` no puede ser permiso opcional (comprobado en Chrome 159: `chrome.permissions.request` lo rechaza). Por eso hay dos versiones: la normal (`dist`), sin ese permiso, que es la publicable, y `dist-debugger` (`npm run build:debugger`), que lo declara. Chrome avisa al instalarla y muestra "está depurando este navegador" mientras elige. El modo viene apagado y se activa en Ajustes.
 - El perfil maestro se importa como JSON desde la UI y se guarda en `chrome.storage.local`. Formato: `profile.example.json`.

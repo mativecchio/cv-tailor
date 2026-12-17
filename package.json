@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:debugger": "vite build --mode debugger",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",

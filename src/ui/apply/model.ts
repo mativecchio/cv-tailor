@@ -4,7 +4,7 @@ import type { FieldProposal, FillResult } from '../../domain/form/model';
 import type { TailoredCV } from '../../domain/model';
 
 export interface ApplyDeps {
-  apply: Pick<FillApplicationForm, 'propose' | 'fill' | 'remember'>;
+  apply: Pick<FillApplicationForm, 'propose' | 'fill' | 'remember' | 'canChooseCustom'>;
 }
 
 /** Lo que el formulario necesita del flujo del CV. */
@@ -29,9 +29,11 @@ export interface ApplyState {
   rows: Row[] | null;
   results: Record<string, FillResult['status']> | null;
   savedCount: number | null;
+  /** Modo debugger activo: los desplegables propios también se rellenan. */
+  customMode: boolean;
 }
 
-export const initialState: ApplyState = { busy: null, error: null, rows: null, results: null, savedCount: null };
+export const initialState: ApplyState = { busy: null, error: null, rows: null, results: null, savedCount: null, customMode: false };
 
 const kind = (row: Row) => row.proposal.field.kind;
 /** Campos que la extensión escribe en la página. */

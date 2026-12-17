@@ -1,4 +1,5 @@
 import { ChromeForm } from '../../adapters/form/chrome-form';
+import { DebuggerChooser } from '../../adapters/form/debugger-chooser';
 import { BrowserDownloader } from '../../adapters/download/browser-downloader';
 import { StoredKeyLLM } from '../../adapters/llm/stored-key-llm';
 import { DomPageReader } from '../../adapters/page/dom-page-reader';
@@ -11,6 +12,12 @@ import { TailorCvForPosting } from '../../application/tailor-cv-for-posting';
 import { SAVED_WORK_VERSION, type SavedWork } from '../tailor/model';
 
 const storage = new ChromeStorage();
+
+/** Solo la versión `npm run build:debugger` declara el permiso: la normal no ofrece el modo. */
+const debuggerBuild = chrome.runtime.getManifest().permissions?.includes('debugger') ?? false;
+const debuggerMode = debuggerBuild
+  ? { load: () => storage.loadDebuggerMode(), save: (on: boolean) => storage.saveDebuggerMode(on) }
+  : undefined;
 
 /** El motor de PDF pesa más de 1 MB: se carga la primera vez que hace falta. */
 const pdf: PdfRendererPort = {
@@ -31,6 +38,12 @@ export const dependencies = {
     storage,
     downloads: new BrowserDownloader(),
   }),
-  apply: new FillApplicationForm({ form: new ChromeForm(), pdf, answers: storage }),
+  apply: new FillApplicationForm({
+    form: new ChromeForm(),
+    pdf,
+    answers: storage,
+    ...(debuggerMode && { custom: new DebuggerChooser(), debuggerMode }),
+  }),
+  ...(debuggerMode && { debuggerMode }),
   session: new ChromeSessionStore<SavedWork>('work', SAVED_WORK_VERSION),
 };

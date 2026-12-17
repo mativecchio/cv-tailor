@@ -69,6 +69,7 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
 function FieldRow({ row, vm, fileName, result }: { row: Row; vm: ApplyViewModel; fileName: string; result: string | undefined }) {
   const { key, label, required, kind, options, currentValue } = row.proposal.field;
   const disabled = isResume(row) && !vm.canAttach;
+  const manual = isCustom(row) && !vm.state.customMode;
   const title = (
     <span>
       {label}
@@ -78,7 +79,7 @@ function FieldRow({ row, vm, fileName, result }: { row: Row; vm: ApplyViewModel;
 
   return (
     <div role="group" aria-label={label} className="fill-row">
-      {isCustom(row) ? (
+      {manual ? (
         <p className="check">{title}</p>
       ) : (
         <label className="check">
@@ -121,7 +122,11 @@ function FieldRow({ row, vm, fileName, result }: { row: Row; vm: ApplyViewModel;
       )}
       {isCustom(row) && (
         <p className="hint">
-          {row.value.trim() ? `Elige en la página: ${row.value.trim()}` : 'Elígela tú en la página: este desplegable no se puede rellenar desde la extensión.'}
+          {!manual
+            ? 'Se elegirá con el modo debugger: Chrome mostrará un aviso mientras tanto.'
+            : row.value.trim()
+              ? `Elige en la página: ${row.value.trim()}`
+              : 'Elígela tú en la página: este desplegable no se puede rellenar desde la extensión.'}
         </p>
       )}
 

@@ -16,6 +16,7 @@ const API_KEY = 'apiKey';
 const PROFILE_KEY = 'profile';
 const APPLICATION_PREFIX = 'application:';
 const ANSWERS_KEY = 'answers';
+const DEBUGGER_MODE_KEY = 'debuggerMode';
 const answersSchema = z.array(z.object({ question: z.string(), answer: z.string() }));
 
 export class ChromeStorage implements StoragePort, ApiKeyPort, AnswersPort {
@@ -42,6 +43,14 @@ export class ChromeStorage implements StoragePort, ApiKeyPort, AnswersPort {
 
   async deleteApiKey(): Promise<void> {
     await this.area.remove(API_KEY);
+  }
+
+  async loadDebuggerMode(): Promise<boolean> {
+    return (await this.area.get(DEBUGGER_MODE_KEY))[DEBUGGER_MODE_KEY] === true;
+  }
+
+  async saveDebuggerMode(on: boolean): Promise<void> {
+    await this.area.set({ [DEBUGGER_MODE_KEY]: on });
   }
 
   async loadAnswers(): Promise<SavedAnswer[]> {

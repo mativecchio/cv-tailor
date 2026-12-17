@@ -50,6 +50,7 @@ function setup(
   overrides: Partial<TailorPorts> = {},
   data: Record<string, unknown> = { profile },
   sessionData: Record<string, unknown> = {},
+  { debuggerBuild = false }: { debuggerBuild?: boolean } = {},
 ) {
   const storage = new ChromeStorage({
     get: async (key) => (key in data ? { [key]: data[key] } : {}),
@@ -83,12 +84,22 @@ function setup(
     ...entries.map((e) => ({ key: e.key, status: e.key === 'id:phone' ? ('rejected' as const) : ('filled' as const) })),
     ...(resume ? [{ key: resume.key, status: 'filled' as const }] : []),
   ]);
-  const apply = new FillApplicationForm({ form: { scan, fill }, pdf: tailorPdf, answers: storage });
-  const deps = { storage, parseProfileJson, tailor, session, apply };
+  const choose = vi.fn(async (entries: FillEntry[]): Promise<FillResult[]> => entries.map((e) => ({ key: e.key, status: 'filled' as const })));
+  const debuggerMode = {
+    load: async () => data.debuggerMode === true,
+    save: async (on: boolean) => void (data.debuggerMode = on),
+  };
+  const apply = new FillApplicationForm({
+    form: { scan, fill },
+    pdf: tailorPdf,
+    answers: storage,
+    ...(debuggerBuild && { custom: { choose }, debuggerMode }),
+  });
+  const deps = { storage, parseProfileJson, tailor, session, apply, ...(debuggerBuild && { debuggerMode }) };
   render(<App deps={deps} />);
   const user = userEvent.setup();
   const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }));
-  return { data, user, click, save, extractPosting, tailorCV, storage, deps, sessionData, scan, fill };
+  return { data, user, click, save, extractPosting, tailorCV, storage, deps, sessionData, scan, fill, choose };
 }
 const history = (data: Record<string, unknown>) =>
   Object.entries(data).filter(([k]) => k.startsWith('application:')).map(([, v]) => v as { cv: TailoredCV });
@@ -395,5 +406,45 @@ describe('Respuestas guardadas', () => {
     await click('Borrar respuesta: Do you need a visa?');
     await screen.findByText('No hay respuestas guardadas.');
     expect(data.answers).toEqual([]);
+  });
+});
+
+describe('Modo debugger', () => {
+  const row = (label: string) => screen.findByRole('group', { name: label });
+
+  it('en la versión normal no aparece', async () => {
+    const { click } = setup();
+    await click('Ajustes');
+    await screen.findByText('Respuestas guardadas');
+    expect(screen.queryByText(/Modo debugger/)).toBeNull();
+  });
+
+  it('viene apagado y explica por qué pide el permiso; apagado, los desplegables siguen a mano', async () => {
+    const { click, choose } = setup({}, undefined, {}, { debuggerBuild: true });
+    await click('Ajustes');
+    const toggle = (await screen.findByRole('checkbox', { name: /Modo debugger/ })) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(screen.getByText(/solo responden a clics reales/)).not.toBeNull();
+    await click('Volver');
+    await click('Analizar oferta');
+    await click('Leer formulario');
+    expect(within(await row('Do you need a visa?')).getByText(/Elígela tú en la página/)).not.toBeNull();
+    expect(within(await row('Do you need a visa?')).queryByRole('checkbox', { name: /^Rellenar/ })).toBeNull();
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it('activado, elige los desplegables aprobados con el modo debugger', async () => {
+    const { user, click, choose, data } = setup({}, undefined, {}, { debuggerBuild: true });
+    await click('Ajustes');
+    await user.click(await screen.findByRole('checkbox', { name: /Modo debugger/ }));
+    await vi.waitFor(() => expect(data.debuggerMode).toBe(true));
+    await click('Volver');
+    await click('Analizar oferta');
+    await click('Leer formulario');
+    await user.type(within(await row('Do you need a visa?')).getByRole('textbox'), 'No');
+    expect(within(await row('Do you need a visa?')).getByText(/modo debugger/)).not.toBeNull();
+    await click('Rellenar 2 campos');
+    expect(choose).toHaveBeenCalledWith([{ key: 'id:q2', value: 'No' }]);
+    expect(within(await row('Do you need a visa?')).getByText('Rellenado')).not.toBeNull();
   });
 });

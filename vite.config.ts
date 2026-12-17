@@ -1,6 +1,13 @@
 import { crx } from '@crxjs/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import manifest from './manifest.config';
+import { manifestFor } from './manifest.config';
 
-export default defineConfig({ plugins: [react(), crx({ manifest })] });
+// `vite build --mode debugger` genera en dist-debugger la versión con permiso `debugger`.
+export default defineConfig(({ mode }) => {
+  const withDebugger = mode === 'debugger';
+  return {
+    plugins: [react(), crx({ manifest: manifestFor(withDebugger) })],
+    build: { outDir: withDebugger ? 'dist-debugger' : 'dist' },
+  };
+});

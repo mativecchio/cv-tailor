@@ -91,6 +91,23 @@ export function SettingsView({ deps }: { deps: SettingsDeps }) {
         )}
         {state.answersError && <p role="alert">{state.answersError}</p>}
       </section>
+
+      {vm.debuggerAvailable && (
+        <section>
+          <h2>Modo debugger</h2>
+          <label className="check">
+            <input type="checkbox" checked={state.debuggerMode} onChange={(e) => void vm.setDebuggerMode(e.target.checked)} />
+            <span>Modo debugger para elegir en desplegables</span>
+          </label>
+          <p className="hint">
+            Algunos formularios, como Greenhouse, tienen desplegables que solo responden a clics reales: la extensión no
+            puede elegir en ellos con su acceso normal. Con este modo se conecta a la pestaña como lo haría una herramienta
+            de desarrollo, pulsa la opción que aprobaste y se desconecta. Mientras tanto, Chrome muestra «CV Tailor está
+            depurando este navegador». Ese acceso permite leer y cambiar la página, por eso viene apagado y solo se usa al
+            pulsar «Rellenar». Apagado, esos desplegables los eliges tú.
+          </p>
+        </section>
+      )}
     </>
   );
 }

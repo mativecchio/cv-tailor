@@ -33,6 +33,7 @@ Con el formulario abierto en la misma pestaña, pulsa **Leer formulario** en la 
 - Solo rellena las filas que marques. Si un campo ya tiene valor en la página, no viene marcado.
 - Las preguntas abiertas quedan vacías para que las escribas tú. Los `<select>` y botones de opción se rellenan con la opción que elijas en el panel.
 - Los desplegables propios de Greenhouse no se pueden rellenar desde la extensión (solo responden a eventos reales del usuario): el panel te muestra tu respuesta para que la elijas tú en la página.
+- **Modo debugger (opcional):** la versión `dist-debugger` (`npm run build:debugger`) sí puede elegir en esos desplegables. Pide el permiso `debugger` porque son desplegables que solo responden a clics reales, y Chrome no deja pedir ese permiso más tarde. Chrome avisa al instalarla y muestra «CV Tailor está depurando este navegador» mientras elige. Viene apagado: actívalo en Ajustes. Apagado, los eliges tú.
 - Marca **Recordar para otras ofertas** y la respuesta se propondrá cuando otra oferta haga la misma pregunta. Se ven y se borran en Ajustes.
 - **Nunca envía el formulario.** Revísalo y pulsa enviar tú.
 
@@ -44,6 +45,7 @@ Probado en Greenhouse (`job-boards.greenhouse.io`) y Lever (`jobs.lever.co`). Lo
 npm test           # vitest
 npm run typecheck
 npm run build      # extensión en dist/
+npm run build:debugger  # versión con modo debugger en dist-debugger/
 npm run e2e        # build + prueba E2E en Chrome headless
 ```
 
@@ -60,7 +62,7 @@ El perfil de Chrome, las descargas y las capturas van a un directorio temporal n
 ## Limitaciones conocidas
 
 - Al cerrar Chrome o recargar la extensión se pierde el CV que no se haya descargado.
-- Formularios: los desplegables propios de Greenhouse y las casillas múltiples se eligen a mano. En Lever, «Current location» hay que elegirla de sus sugerencias. Solo probado en Greenhouse y Lever.
+- Formularios: los desplegables propios de Greenhouse se eligen a mano salvo con la versión debugger; las casillas múltiples, siempre a mano. En Lever, «Current location» hay que elegirla de sus sugerencias. Solo probado en Greenhouse y Lever.
 - Formularios: el adjunto del CV en Greenhouse no se ha comprobado con la subida real; el panel lo marca como «compruébalo en la página».
 - Las skills escritas a mano no pasan por el guard.
 - El guard no detecta cifras infladas ni tecnologías que no estén ni en el catálogo ni en la oferta.

@@ -17,11 +17,12 @@ Extensión de Chrome (MV3) que adapta el CV a una oferta y, en fase 2, rellena f
 npm test          # vitest
 npm run typecheck
 npm run build     # extensión en dist/ (cargar descomprimida en chrome://extensions)
+npm run build:debugger  # versión con permiso debugger en dist-debugger/
 ```
 
 ## Próximo paso
 
-Fase 2 en curso: texto, CV adjunto, selects, botones de opción y respuestas guardadas funcionan en Greenhouse y Lever. Sigue: decidir el modo debugger para los desplegables propios (ver SPEC, "Decisiones tomadas") y probar Ashby. Las funciones de `src/adapters/form/in-page.ts` se ejecutan en la página: no pueden usar nada de fuera de su cuerpo.
+Fase 2 en curso: texto, CV adjunto, selects, botones de opción y respuestas guardadas funcionan en Greenhouse y Lever. El modo debugger (versión `npm run build:debugger`) elige en los desplegables propios. Sigue: probar Ashby y las casillas múltiples. Las funciones de `src/adapters/form/in-page.ts` se ejecutan en la página: no pueden usar nada de fuera de su cuerpo.
 
 Antes de publicar en GitHub:
 

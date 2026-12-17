@@ -4,7 +4,7 @@ import { initialState, type SettingsDeps, type SettingsState, summarize } from '
 
 const profileIssues = (e: unknown, fallback: string) => (e instanceof ProfileError ? e.issues : [fallback]);
 
-export function useSettingsViewModel({ storage, parseProfileJson }: SettingsDeps) {
+export function useSettingsViewModel({ storage, parseProfileJson, debuggerMode }: SettingsDeps) {
   const [state, setState] = useState(initialState);
   const patch = (changes: Partial<SettingsState>) => setState((s) => ({ ...s, ...changes }));
 
@@ -25,13 +25,17 @@ export function useSettingsViewModel({ storage, parseProfileJson }: SettingsDeps
       (answers): Partial<SettingsState> => ({ answers }),
       (): Partial<SettingsState> => ({ answersError: 'No se pudieron leer las respuestas guardadas.' }),
     );
-    void Promise.all([loadKey, loadProfile, loadAnswers]).then(([key, profile, answers]) => {
-      if (active) patch({ ...key, ...profile, ...answers, loading: false });
+    const loadMode = (debuggerMode?.load() ?? Promise.resolve(false)).then(
+      (on): Partial<SettingsState> => ({ debuggerMode: on }),
+      (): Partial<SettingsState> => ({}),
+    );
+    void Promise.all([loadKey, loadProfile, loadAnswers, loadMode]).then(([key, profile, answers, mode]) => {
+      if (active) patch({ ...key, ...profile, ...answers, ...mode, loading: false });
     });
     return () => {
       active = false;
     };
-  }, [storage]);
+  }, [storage, debuggerMode]);
 
   return {
     state,
@@ -54,6 +58,13 @@ export function useSettingsViewModel({ storage, parseProfileJson }: SettingsDeps
       } catch {
         patch({ keyError: 'No se pudo borrar la API key.' });
       }
+    },
+
+    debuggerAvailable: debuggerMode !== undefined,
+
+    async setDebuggerMode(on: boolean) {
+      await debuggerMode?.save(on);
+      patch({ debuggerMode: on });
     },
 
     async deleteAnswer(question: string) {
