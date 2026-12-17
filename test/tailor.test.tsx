@@ -41,7 +41,9 @@ const FORM: FormField[] = [
   { key: 'id:phone', label: 'Phone', kind: 'text', required: false, currentValue: '', inputType: 'tel' },
   { key: 'id:resume', label: 'Resume/CV', kind: 'file', required: true, currentValue: '' },
   { key: 'id:q1', label: 'Why us?', kind: 'textarea', required: true, currentValue: '' },
-  { key: 'id:q2', label: 'Do you need a visa?', kind: 'choice', required: true, currentValue: '' },
+  { key: 'id:q2', label: 'Do you need a visa?', kind: 'custom', required: true, currentValue: '' },
+  { key: 'id:src', label: 'How did you hear about us?', kind: 'select', required: false, currentValue: '', options: ['LinkedIn', 'Referral'] },
+  { key: 'id:cover', label: 'Cover Letter', kind: 'file', required: false, currentValue: '' },
 ];
 
 function setup(
@@ -81,7 +83,7 @@ function setup(
     ...entries.map((e) => ({ key: e.key, status: e.key === 'id:phone' ? ('rejected' as const) : ('filled' as const) })),
     ...(resume ? [{ key: resume.key, status: 'filled' as const }] : []),
   ]);
-  const apply = new FillApplicationForm({ form: { scan, fill }, pdf: tailorPdf });
+  const apply = new FillApplicationForm({ form: { scan, fill }, pdf: tailorPdf, answers: storage });
   const deps = { storage, parseProfileJson, tailor, session, apply };
   render(<App deps={deps} />);
   const user = userEvent.setup();
@@ -318,10 +320,11 @@ describe('Rellenar el formulario', () => {
     // Ya tenía un valor en la página: no se pisa salvo que lo marques
     expect((within(await row('Email')).getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
     expect(within(await row('Resume/CV')).getByText(/Genera el CV para adjuntarlo/)).not.toBeNull();
-    expect(screen.getByRole('list', { name: 'Rellénalos tú en el formulario' }).textContent).toContain('Do you need a visa?');
+    expect(within(await row('Do you need a visa?')).getByText(/Elígela tú en la página/)).not.toBeNull();
+    expect(screen.getByRole('list', { name: 'Rellénalos tú en el formulario' }).textContent).toContain('Cover Letter');
 
     await user.type(within(await row('Why us?')).getByRole('textbox'), 'Porque sí');
-    expect((within(await row('Why us?')).getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+    expect((within(await row('Why us?')).getByRole('checkbox', { name: 'Rellenar Why us?' }) as HTMLInputElement).checked).toBe(true);
     await click('Rellenar 2 campos');
     expect(fill).toHaveBeenCalledWith(
       [{ key: 'id:first_name', value: 'Mati' }, { key: 'id:q1', value: 'Porque sí' }],
@@ -350,5 +353,47 @@ describe('Rellenar el formulario', () => {
     await click('Analizar oferta');
     await click('Leer formulario');
     await screen.findByText(/No encuentro un formulario/);
+  });
+});
+
+describe('Respuestas guardadas', () => {
+  const row = (label: string) => screen.findByRole('group', { name: label });
+  const answerBox = async (label: string) => within(await row(label)).getByRole('textbox') as HTMLInputElement;
+
+  it('recuerda la respuesta de un desplegable que eliges tú y la propone en la siguiente oferta', async () => {
+    const { user, click, data, fill } = setup();
+    await click('Analizar oferta');
+    await click('Leer formulario');
+    await user.click(within(await row('First Name')).getByRole('checkbox', { name: 'Rellenar First Name' }));
+    await user.type(await answerBox('Do you need a visa?'), 'No');
+    await user.click(within(await row('Do you need a visa?')).getByRole('checkbox', { name: 'Recordar' }));
+    await click('Guardar respuestas');
+    await screen.findByText(/1 respuesta guardada/);
+    expect(data.answers).toEqual([{ question: 'Do you need a visa?', answer: 'No' }]);
+    expect(fill).not.toHaveBeenCalled();
+
+    await click('Volver a leer el formulario');
+    await vi.waitFor(async () => expect(within(await row('Do you need a visa?')).getByText('Elige en la página: No')).not.toBeNull());
+  });
+
+  it('rellena un select con la opción elegida y guarda la respuesta si se lo pides', async () => {
+    const { user, click, data, fill } = setup();
+    await click('Analizar oferta');
+    await click('Leer formulario');
+    await user.selectOptions(within(await row('How did you hear about us?')).getByRole('combobox'), 'Referral');
+    await user.click(within(await row('How did you hear about us?')).getByRole('checkbox', { name: 'Recordar' }));
+    await click('Rellenar 2 campos');
+    expect(fill.mock.calls[0]![0]).toContainEqual({ key: 'id:src', value: 'Referral' });
+    expect(data.answers).toEqual([{ question: 'How did you hear about us?', answer: 'Referral' }]);
+  });
+
+  it('en Ajustes se ven y se borran', async () => {
+    const { click, data } = setup({}, { profile, answers: [{ question: 'Do you need a visa?', answer: 'No' }] });
+    await click('Ajustes');
+    const list = await screen.findByRole('list', { name: 'Respuestas guardadas' });
+    expect(list.textContent).toContain('Do you need a visa?');
+    await click('Borrar respuesta: Do you need a visa?');
+    await screen.findByText('No hay respuestas guardadas.');
+    expect(data.answers).toEqual([]);
   });
 });

@@ -94,11 +94,18 @@ src/
 - [x] Escribe con el setter nativo + `input`/`change` (probado con un input controlado por React y en Greenhouse real) y comprueba que el valor se queda.
 - [x] Adjunta el CV con sus cambios como `CV_<Nombre>_<Empresa>.pdf`; si la página sustituye el campo, lo indica como "compruébalo".
 - [x] Nunca envía el formulario (test).
-- [ ] Desplegables y preguntas sí/no (los desplegables propios de Greenhouse no son `<select>`).
-- [ ] Probado en Lever, Ashby, Workable y Teamtailor.
+- [x] Rellena `<select>` y botones de opción (sí/no) con la opción elegida, sin distinguir mayúsculas ni acentos.
+- [x] Respuestas guardadas: el usuario marca "Recordar" y se proponen cuando otra oferta hace la misma pregunta. Se ven y se borran en Ajustes. En un select solo se propone si la respuesta está entre las opciones.
+- [x] Desplegables propios del ATS (Greenhouse) y casillas múltiples: se muestran con la respuesta guardada para que el usuario la elija en la página. Greenhouse ignora los eventos que no vienen del usuario, así que la extensión no puede elegir por él.
+- [x] Lever: etiquetas desde `.application-label` y obligatorios marcados con ✱.
+- [ ] Modo debugger opcional para los desplegables propios (ver "Decisiones tomadas").
+- [ ] Probado en Ashby, Workable y Teamtailor.
 - [ ] Formularios dentro de iframes de otro dominio (`activeTab` solo da acceso a la página principal).
 
-Visto en Greenhouse (job-boards.greenhouse.io): al adjuntar, sube el archivo a su S3 en ese momento, antes de enviar la candidatura. La UI lo avisa.
+Visto en ATS reales, con los envíos bloqueados:
+- Greenhouse (job-boards.greenhouse.io): al adjuntar, sube el archivo a su S3 en ese momento. Sus desplegables solo se abren con eventos de usuario reales.
+- Lever (jobs.lever.co): al adjuntar, envía el CV a su `parseResume`. "Current location" borra lo escrito si no se elige una sugerencia; el panel lo indica como no aceptado.
+La UI avisa de que algunos formularios suben el CV al adjuntarlo.
 
 
 - Adapters por ATS: Greenhouse, Lever, Ashby, Workable, Teamtailor. Filler genérico (labels + LLM) como fallback.
@@ -116,4 +123,5 @@ Visto en Greenhouse (job-boards.greenhouse.io): al adjuntar, sube el archivo a s
 ## Decisiones tomadas
 
 - La API key se guarda en `chrome.storage.local`, sin cifrar: uso personal. Para distribuir la extensión haría falta un proxy.
+- `debugger` no puede ser permiso opcional (comprobado en Chrome 159: `chrome.permissions.request` lo rechaza). Un modo que rellene los desplegables propios exigiría declararlo en el manifest, con aviso al instalar y la barra "está depurando este navegador" al usarlo. Pendiente de decidir cómo ofrecerlo.
 - El perfil maestro se importa como JSON desde la UI y se guarda en `chrome.storage.local`. Formato: `profile.example.json`.

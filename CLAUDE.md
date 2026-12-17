@@ -21,7 +21,7 @@ npm run build     # extensión en dist/ (cargar descomprimida en chrome://extens
 
 ## Próximo paso
 
-Fase 2 en curso: texto y CV adjunto funcionan en Greenhouse. Sigue: desplegables y preguntas sí/no, y probar Lever/Ashby. Las funciones de `src/adapters/form/in-page.ts` se ejecutan en la página: no pueden usar nada de fuera de su cuerpo.
+Fase 2 en curso: texto, CV adjunto, selects, botones de opción y respuestas guardadas funcionan en Greenhouse y Lever. Sigue: decidir el modo debugger para los desplegables propios (ver SPEC, "Decisiones tomadas") y probar Ashby. Las funciones de `src/adapters/form/in-page.ts` se ejecutan en la página: no pueden usar nada de fuera de su cuerpo.
 
 Antes de publicar en GitHub:
 

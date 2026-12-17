@@ -1,5 +1,5 @@
 import type { MasterProfile } from '../model';
-import type { FieldProposal, FormField, ProfileFact } from './model';
+import type { FieldProposal, FormField, ProfileFact, SavedAnswer } from './model';
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 
@@ -18,6 +18,9 @@ const RULES: Array<{ fact: ProfileFact; matches: (f: FormField, label: string) =
   { fact: 'location', matches: (_, l) => /^(location|city|current location|ciudad|ubicacion|localidad)$/.test(l) },
 ];
 
+/** Clave para reconocer la misma pregunta en otra oferta. */
+export const questionKey = (question: string) => fold(question).replace(/[^a-z0-9]+/g, ' ').trim();
+
 const isResume = (f: FormField) => /(^|\W)(resume|cv|curriculum)(\W|$)/.test(fold(f.label)) || /(^|:)resume$/.test(f.key);
 
 function facts(profile: MasterProfile): Record<Exclude<ProfileFact, 'resume'>, string> {
@@ -35,15 +38,29 @@ function facts(profile: MasterProfile): Record<Exclude<ProfileFact, 'resume'>, s
   };
 }
 
-/** Propone el valor de cada campo con los datos del perfil. Lo que no reconoce lo deja para el usuario. */
-export function proposeFill(fields: FormField[], profile: MasterProfile): FieldProposal[] {
+/**
+ * Propone el valor de cada campo: primero con los datos del perfil, después con las
+ * respuestas guardadas para la misma pregunta. Lo que no reconoce lo deja para el usuario.
+ */
+export function proposeFill(fields: FormField[], profile: MasterProfile, answers: SavedAnswer[] = []): FieldProposal[] {
   const known = facts(profile);
+  const saved = new Map(answers.map((a) => [questionKey(a.question), a.answer]));
+  const none = (field: FormField): FieldProposal => ({ field, value: '', source: null });
+
   return fields.map((field) => {
     if (field.kind === 'file') return { field, value: '', source: isResume(field) ? 'resume' : null };
-    if (field.kind === 'choice') return { field, value: '', source: null };
-    const label = fold(field.label);
-    const rule = RULES.find((r) => r.matches(field, label));
-    const value = rule ? known[rule.fact as Exclude<ProfileFact, 'resume'>] : '';
-    return value ? { field, value, source: rule!.fact } : { field, value: '', source: null };
+
+    if (field.kind === 'text' || field.kind === 'textarea') {
+      const rule = RULES.find((r) => r.matches(field, fold(field.label)));
+      const value = rule ? known[rule.fact as Exclude<ProfileFact, 'resume'>] : '';
+      if (value) return { field, value, source: rule!.fact };
+    }
+
+    const answer = saved.get(questionKey(field.label));
+    if (answer === undefined) return none(field);
+    if (field.kind !== 'select') return { field, value: answer, source: 'saved' };
+    // En un select solo vale una opción que exista, con su texto exacto
+    const option = field.options?.find((o) => questionKey(o) === questionKey(answer));
+    return option ? { field, value: option, source: 'saved' } : none(field);
   });
 }

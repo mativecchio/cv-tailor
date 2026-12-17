@@ -106,3 +106,32 @@ describe('parseProfileJson', () => {
     ]);
   });
 });
+
+describe('ChromeStorage: respuestas guardadas', () => {
+  const area = () => {
+    const data: Record<string, unknown> = {};
+    return {
+      data,
+      get: async (key: string) => (key in data ? { [key]: data[key] } : {}),
+      set: async (items: Record<string, unknown>) => void Object.assign(data, items),
+      remove: async (key: string) => void delete data[key],
+    };
+  };
+
+  it('añade, reemplaza la misma pregunta y borra', async () => {
+    const a = area();
+    const storage = new ChromeStorage(a);
+    expect(await storage.loadAnswers()).toEqual([]);
+    await storage.saveAnswers([{ question: 'Visa?', answer: 'Yes' }, { question: 'Start date', answer: 'ASAP' }]);
+    await storage.saveAnswers([{ question: 'visa', answer: 'No' }]);
+    expect(await storage.loadAnswers()).toEqual([{ question: 'Start date', answer: 'ASAP' }, { question: 'visa', answer: 'No' }]);
+    await storage.deleteAnswer('VISA?');
+    expect(await storage.loadAnswers()).toEqual([{ question: 'Start date', answer: 'ASAP' }]);
+  });
+
+  it('si lo guardado no tiene el formato esperado, empieza de cero', async () => {
+    const a = area();
+    a.data.answers = [{ question: 1 }];
+    expect(await new ChromeStorage(a).loadAnswers()).toEqual([]);
+  });
+});

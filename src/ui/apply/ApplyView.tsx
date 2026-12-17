@@ -1,13 +1,17 @@
 import { cvFileName } from '../../domain/cv/cv-file-name';
-import { type ApplyContext, type ApplyDeps, isEditable, isResume, RESULT_LABEL, type Row } from './model';
+import { type ApplyContext, type ApplyDeps, canRemember, isCustom, isFillable, isResume, RESULT_LABEL, type Row } from './model';
 import { useApplyViewModel } from './useApplyViewModel';
+
+type ApplyViewModel = ReturnType<typeof useApplyViewModel>;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyContext }) {
   const vm = useApplyViewModel(deps, context);
-  const { busy, error, rows, results } = vm.state;
+  const { busy, error, rows, results, savedCount } = vm.state;
   const { profile, posting } = context.analysis;
   const fileName = cvFileName(profile.name, posting.company);
-  const count = vm.toFill.length;
+  const fillCount = vm.toFill.length;
 
   return (
     <section>
@@ -21,9 +25,11 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
 
         {rows && rows.length > 0 && (
           <>
-            {rows.filter((r) => isEditable(r) || isResume(r)).map((row) => (
-              <FieldRow key={row.proposal.field.key} row={row} vm={vm} fileName={fileName} result={results?.[row.proposal.field.key]} />
-            ))}
+            {rows
+              .filter((r) => isFillable(r) || isCustom(r) || isResume(r))
+              .map((row) => (
+                <FieldRow key={row.proposal.field.key} row={row} vm={vm} fileName={fileName} result={results?.[row.proposal.field.key]} />
+              ))}
             {vm.manual.length > 0 && (
               <>
                 <h3>Rellénalos tú en el formulario</h3>
@@ -37,14 +43,22 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
                 </ul>
               </>
             )}
-            <button type="button" className="primary" disabled={count === 0} onClick={() => void vm.fill()}>
-              Rellenar {count} {count === 1 ? 'campo' : 'campos'}
+            <button
+              type="button"
+              className="primary"
+              disabled={fillCount === 0 && vm.toRemember.length === 0}
+              onClick={() => void vm.fill()}
+            >
+              {fillCount > 0 ? `Rellenar ${plural(fillCount, 'campo', 'campos')}` : 'Guardar respuestas'}
             </button>
           </>
         )}
       </fieldset>
       <div className="feedback">
         {busy && <p role="status">{busy === 'reading' ? 'Leyendo el formulario…' : 'Rellenando…'}</p>}
+        {savedCount !== null && savedCount > 0 && (
+          <p role="status">{plural(savedCount, 'respuesta guardada', 'respuestas guardadas')} para otras ofertas.</p>
+        )}
         {results && <p role="status">Revisa el formulario y envíalo tú: CV Tailor nunca lo envía.</p>}
         {error && <p role="alert">{error}</p>}
       </div>
@@ -52,31 +66,72 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
   );
 }
 
-function FieldRow({ row, vm, fileName, result }: { row: Row; vm: ReturnType<typeof useApplyViewModel>; fileName: string; result: string | undefined }) {
-  const { key, label, required, kind } = row.proposal.field;
-  const id = `fill-${key}`;
+function FieldRow({ row, vm, fileName, result }: { row: Row; vm: ApplyViewModel; fileName: string; result: string | undefined }) {
+  const { key, label, required, kind, options, currentValue } = row.proposal.field;
   const disabled = isResume(row) && !vm.canAttach;
+  const title = (
+    <span>
+      {label}
+      {required && ' *'}
+    </span>
+  );
+
   return (
     <div role="group" aria-label={label} className="fill-row">
-      <label className="check">
-        <input type="checkbox" aria-label={`Rellenar ${label}`} checked={row.selected && !disabled} disabled={disabled} onChange={(e) => vm.toggle(key, e.target.checked)} />
-        <span>
-          {label}
-          {required && ' *'}
-        </span>
-      </label>
-      {isResume(row) ? (
+      {isCustom(row) ? (
+        <p className="check">{title}</p>
+      ) : (
+        <label className="check">
+          <input
+            type="checkbox"
+            aria-label={`Rellenar ${label}`}
+            checked={row.selected && !disabled}
+            disabled={disabled}
+            onChange={(e) => vm.toggle(key, e.target.checked)}
+          />
+          {title}
+        </label>
+      )}
+
+      {isResume(row) && (
         <p className="hint">
           {vm.canAttach
             ? `Adjunta tu CV adaptado: ${fileName}. Algunos formularios lo suben en cuanto se adjunta, antes de enviar.`
             : 'Genera el CV para adjuntarlo.'}
         </p>
-      ) : kind === 'textarea' ? (
-        <textarea id={id} aria-label={label} value={row.value} onChange={(e) => vm.edit(key, e.target.value)} />
-      ) : (
-        <input id={id} aria-label={label} value={row.value} onChange={(e) => vm.edit(key, e.target.value)} />
       )}
-      {row.proposal.field.currentValue && !isResume(row) && <p className="hint">En la página ya pone: {row.proposal.field.currentValue}</p>}
+      {kind === 'select' && (
+        <select aria-label={label} value={row.value} onChange={(e) => vm.edit(key, e.target.value)}>
+          <option value="">Elige…</option>
+          {options?.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      )}
+      {kind === 'textarea' && <textarea aria-label={label} value={row.value} onChange={(e) => vm.edit(key, e.target.value)} />}
+      {(kind === 'text' || kind === 'custom') && (
+        <input
+          aria-label={isCustom(row) ? `Tu respuesta: ${label}` : label}
+          placeholder={isCustom(row) ? 'Tu respuesta' : undefined}
+          value={row.value}
+          onChange={(e) => vm.edit(key, e.target.value)}
+        />
+      )}
+      {isCustom(row) && (
+        <p className="hint">
+          {row.value.trim() ? `Elige en la página: ${row.value.trim()}` : 'Elígela tú en la página: este desplegable no se puede rellenar desde la extensión.'}
+        </p>
+      )}
+
+      {canRemember(row) && (
+        <label className="check hint">
+          <input type="checkbox" aria-label="Recordar" checked={row.remember} onChange={(e) => vm.toggleRemember(key, e.target.checked)} />
+          <span>Recordar para otras ofertas</span>
+        </label>
+      )}
+      {currentValue && !isResume(row) && <p className="hint">En la página ya pone: {currentValue}</p>}
       {result && <p className={result === 'filled' ? 'hint' : 'warning'}>{RESULT_LABEL[result as keyof typeof RESULT_LABEL]}</p>}
     </div>
   );

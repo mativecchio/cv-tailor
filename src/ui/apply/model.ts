@@ -4,7 +4,7 @@ import type { FieldProposal, FillResult } from '../../domain/form/model';
 import type { TailoredCV } from '../../domain/model';
 
 export interface ApplyDeps {
-  apply: Pick<FillApplicationForm, 'propose' | 'fill'>;
+  apply: Pick<FillApplicationForm, 'propose' | 'fill' | 'remember'>;
 }
 
 /** Lo que el formulario necesita del flujo del CV. */
@@ -17,7 +17,10 @@ export interface ApplyContext {
 export interface Row {
   proposal: FieldProposal;
   value: string;
+  /** Escribirlo en la página. */
   selected: boolean;
+  /** Guardar la respuesta para otras ofertas. */
+  remember: boolean;
 }
 
 export interface ApplyState {
@@ -25,18 +28,27 @@ export interface ApplyState {
   error: string | null;
   rows: Row[] | null;
   results: Record<string, FillResult['status']> | null;
+  savedCount: number | null;
 }
 
-export const initialState: ApplyState = { busy: null, error: null, rows: null, results: null };
+export const initialState: ApplyState = { busy: null, error: null, rows: null, results: null, savedCount: null };
 
-export const isEditable = (row: Row) => row.proposal.field.kind === 'text' || row.proposal.field.kind === 'textarea';
+const kind = (row: Row) => row.proposal.field.kind;
+/** Campos que la extensión escribe en la página. */
+export const isFillable = (row: Row) => kind(row) === 'text' || kind(row) === 'textarea' || kind(row) === 'select';
+/** Desplegables propios del ATS: la extensión no puede elegir, el usuario sí. */
+export const isCustom = (row: Row) => kind(row) === 'custom';
 export const isResume = (row: Row) => row.proposal.source === 'resume';
+/** Los datos del perfil no se guardan como respuestas: ya están en el perfil. */
+export const canRemember = (row: Row) =>
+  (isFillable(row) || isCustom(row)) && (row.proposal.source === null || row.proposal.source === 'saved');
 
 /** Se marca solo si hay valor y no pisa nada de lo que ya hay en la página. */
 export const toRow = (proposal: FieldProposal): Row => ({
   proposal,
   value: proposal.value,
   selected: proposal.source === 'resume' || (proposal.value !== '' && proposal.field.currentValue === ''),
+  remember: proposal.source === 'saved',
 });
 
 export const RESULT_LABEL: Record<FillResult['status'], string> = {

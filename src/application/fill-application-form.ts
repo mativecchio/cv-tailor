@@ -1,15 +1,20 @@
 import { cvFileName } from '../domain/cv/cv-file-name';
-import type { FieldProposal, FillEntry, FillResult } from '../domain/form/model';
+import type { FieldProposal, FillEntry, FillResult, SavedAnswer } from '../domain/form/model';
 import { proposeFill } from '../domain/form/propose-fill';
 import type { MasterProfile, TailoredCV } from '../domain/model';
-import type { FormPort, PdfRendererPort } from './ports';
+import type { AnswersPort, FormPort, PdfRendererPort } from './ports';
 
 /** Fase 2: propone valores para el formulario de candidatura y escribe los que apruebe el usuario. Nunca lo envía. */
 export class FillApplicationForm {
-  constructor(private readonly ports: { form: FormPort; pdf: PdfRendererPort }) {}
+  constructor(private readonly ports: { form: FormPort; pdf: PdfRendererPort; answers: Pick<AnswersPort, 'loadAnswers' | 'saveAnswers'> }) {}
 
   async propose(profile: MasterProfile): Promise<FieldProposal[]> {
-    return proposeFill(await this.ports.form.scan(), profile);
+    const [fields, answers] = await Promise.all([this.ports.form.scan(), this.ports.answers.loadAnswers()]);
+    return proposeFill(fields, profile, answers);
+  }
+
+  remember(answers: SavedAnswer[]): Promise<void> {
+    return this.ports.answers.saveAnswers(answers);
   }
 
   async fill(

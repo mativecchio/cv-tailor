@@ -1,8 +1,9 @@
-import type { ApiKeyPort, StoragePort } from '../../application/ports';
+import type { AnswersPort, ApiKeyPort, StoragePort } from '../../application/ports';
+import type { SavedAnswer } from '../../domain/form/model';
 import type { MasterProfile } from '../../domain/model';
 
 export interface SettingsDeps {
-  storage: Pick<StoragePort, 'loadProfile' | 'saveProfile'> & ApiKeyPort;
+  storage: Pick<StoragePort, 'loadProfile' | 'saveProfile'> & ApiKeyPort & Pick<AnswersPort, 'loadAnswers' | 'deleteAnswer'>;
   /** Lanza ProfileError si el archivo no es válido. */
   parseProfileJson(json: string): MasterProfile;
 }
@@ -14,6 +15,8 @@ export interface SettingsState {
   keyError: string | null;
   profileSummary: string | null;
   profileIssues: string[];
+  answers: SavedAnswer[];
+  answersError: string | null;
   /** Cambia en cada importación para vaciar el selector: permite reelegir el mismo archivo. */
   importCount: number;
 }
@@ -25,6 +28,8 @@ export const initialState: SettingsState = {
   keyError: null,
   profileSummary: null,
   profileIssues: [],
+  answers: [],
+  answersError: null,
   importCount: 0,
 };
 

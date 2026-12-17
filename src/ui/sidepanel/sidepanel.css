@@ -47,3 +47,7 @@ li .hint { margin: 0 0 4px; }
 .check input { flex: none; margin: 4px 0 0; }
 .fill-row input:not([type='checkbox']) { width: 100%; }
 .warning { color: var(--error); font-size: 12px; margin: 4px 0 0; }
+.answers { list-style: none; padding: 0; }
+.answers li { align-items: flex-start; margin-bottom: 8px; }
+.answers p { margin: 0; overflow-wrap: anywhere; }
+.fill-row select { width: 100%; margin-bottom: 4px; }

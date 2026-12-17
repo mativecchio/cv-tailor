@@ -12,6 +12,8 @@ export function scanFormInPage(): FormField[] {
   const textOf = (ids: string | null) =>
     (ids ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
   const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
+  const optionText = (o: HTMLOptionElement) => clean(o.textContent ?? '');
+  const radioText = (r: HTMLInputElement) => clean(r.labels?.[0]?.textContent ?? r.value);
 
   const usable = (el: Element): el is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement => {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return false;
@@ -29,32 +31,59 @@ export function scanFormInPage(): FormField[] {
   const seen = new Set<string>();
   for (const el of form.querySelectorAll(CONTROLS)) {
     if (!usable(el)) continue;
-    const key = el.id ? `id:${el.id}` : `name:${el.name}`;
+    const isRadio = el instanceof HTMLInputElement && el.type === 'radio';
+    const isCheckbox = el instanceof HTMLInputElement && el.type === 'checkbox';
+    // Los botones de opción y las casillas de una pregunta comparten name: son un solo campo
+    const grouped = (isRadio || isCheckbox) && el.name !== '';
+    const key = grouped ? `name:${el.name}` : el.id ? `id:${el.id}` : `name:${el.name}`;
     if (seen.has(key)) continue;
     seen.add(key);
 
     const isInput = el instanceof HTMLInputElement;
     const isFile = isInput && el.type === 'file';
-    const isChoice =
-      el instanceof HTMLSelectElement || el.getAttribute('role') === 'combobox' || (isInput && ['radio', 'checkbox'].includes(el.type));
-    // En los adjuntos el <label> suele decir "Attach": la etiqueta útil es la del grupo.
-    const group = isFile ? el.closest('[role="group"][aria-labelledby]') : null;
+    const isSelect = el instanceof HTMLSelectElement || isRadio;
+    const isCustom = !isSelect && (el.getAttribute('role') === 'combobox' || isCheckbox);
+    const isChoice = isSelect || isCustom;
+    const radios = isRadio
+      ? [...form.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter((r) => r.name === el.name)
+      : [];
+
+    // Texto de la pregunta que contiene al campo: <legend>, grupo ARIA o, en Lever, .application-label
+    const question = () =>
+      el.closest('fieldset')?.querySelector('legend')?.textContent ||
+      textOf(el.closest('[role="group"][aria-labelledby], [role="radiogroup"][aria-labelledby]')?.getAttribute('aria-labelledby') ?? null) ||
+      el.closest('.application-question')?.querySelector('.application-label')?.textContent ||
+      '';
+    // En los adjuntos el <label> suele decir "Attach", y en los botones de opción cada
+    // <label> es una respuesta: ahí manda la pregunta.
+    const own = () =>
+      el.labels?.[0]?.textContent || textOf(el.getAttribute('aria-labelledby')) || el.getAttribute('aria-label') || '';
+    // Lever mete dentro del <label> el campo y sus mensajes ocultos: su .application-label es más fiable
+    const lever = el.closest('.application-question')?.querySelector('.application-label')?.textContent;
     const raw = clean(
-      (group && textOf(group.getAttribute('aria-labelledby'))) ||
-        el.labels?.[0]?.textContent ||
-        textOf(el.getAttribute('aria-labelledby')) ||
-        el.getAttribute('aria-label') ||
+      lever ||
+        (isFile || grouped ? question() || own() : own() || question()) ||
         el.getAttribute('placeholder') ||
         el.name ||
         el.id,
     );
+    const REQUIRED_MARK = /\s*[*✱]\s*$/;
     const field: FormField = {
       key,
-      label: raw.replace(/\s*\*\s*$/, ''),
-      kind: isFile ? 'file' : isChoice ? 'choice' : el instanceof HTMLTextAreaElement ? 'textarea' : 'text',
-      required: el.required || el.getAttribute('aria-required') === 'true' || /\*\s*$/.test(raw),
-      currentValue: isFile ? '' : el.value,
+      label: raw.replace(REQUIRED_MARK, ''),
+      kind: isFile ? 'file' : isSelect ? 'select' : isCustom ? 'custom' : el instanceof HTMLTextAreaElement ? 'textarea' : 'text',
+      required: el.required || el.getAttribute('aria-required') === 'true' || REQUIRED_MARK.test(raw),
+      currentValue: isFile
+        ? ''
+        : el instanceof HTMLSelectElement
+          ? el.value === '' ? '' : optionText(el.selectedOptions[0]!)
+          : isRadio
+            ? ''
+            : el.value,
     };
+    if (isRadio) field.currentValue = radios.some((r) => r.checked) ? radioText(radios.find((r) => r.checked)!) : '';
+    if (el instanceof HTMLSelectElement) field.options = [...el.options].filter((o) => o.value !== '').map(optionText);
+    if (isRadio) field.options = radios.map(radioText);
     const autocomplete = el.getAttribute('autocomplete');
     if (autocomplete && autocomplete !== 'off' && !isChoice) field.autocomplete = autocomplete;
     if (isInput && !isFile && !isChoice) field.inputType = el.type;
@@ -82,18 +111,38 @@ export async function fillFormInPage(
     el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
   };
 
-  const written: Array<{ key: string; el: HTMLInputElement | HTMLTextAreaElement | null; value: string }> = [];
+  const same = (a: string, b: string) => {
+    const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    return norm(a) === norm(b);
+  };
+  /** Una comprobación por entrada, en el mismo orden: se ejecutan cuando la página ha reaccionado. */
+  const checks: Array<() => FillResult> = [];
   for (const { key, value } of entries) {
     const el = find(key);
-    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) {
-      written.push({ key, el: null, value });
-      continue;
-    }
-    const proto = el instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
-    el.focus();
-    Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value);
-    notify(el);
-    written.push({ key, el, value });
+    const check = (ok: () => boolean) => checks.push(() => ({ key, status: ok() ? 'filled' : 'rejected' }));
+
+    if (el instanceof HTMLSelectElement) {
+      const option = [...el.options].find((o) => o.value !== '' && same(o.textContent ?? '', value));
+      if (option) {
+        el.focus();
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(el, option.value);
+        notify(el);
+      }
+      check(() => option !== undefined && el.value === option.value);
+    } else if (el instanceof HTMLInputElement && el.type === 'radio') {
+      const radios = [...document.getElementsByName(el.name)].filter((r): r is HTMLInputElement => r instanceof HTMLInputElement);
+      const radio = radios.find((r) => same(r.labels?.[0]?.textContent ?? r.value, value));
+      // click() en un radio es lo que hace el navegador al pulsarlo: marca y lanza input/change
+      if (radio && !radio.checked) radio.click();
+      check(() => radio?.checked === true);
+    } else if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      const proto = el instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+      el.focus();
+      Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value);
+      notify(el);
+      // Se acepta que la página reformatee los números (teléfonos)
+      check(() => el.value.trim() !== '' && (el.value === value || el.value.replace(/\D/g, '') === value.replace(/\D/g, '')));
+    } else checks.push(() => ({ key, status: 'not-found' }));
   }
 
   let attached: boolean | null = null;
@@ -119,11 +168,5 @@ export async function fillFormInPage(
     const kept = el instanceof HTMLInputElement && el.files?.[0]?.name === file.name;
     return [{ key: file.key, status: kept || document.body.textContent?.includes(file.name) ? 'filled' : 'unverified' }];
   };
-  return [
-    ...written.map(({ key, el, value }): FillResult => ({
-      key,
-      status: !el ? 'not-found' : el.value.trim() !== '' && (el.value === value || el.value.replace(/\D/g, '') === value.replace(/\D/g, '')) ? 'filled' : 'rejected',
-    })),
-    ...fileResult(),
-  ];
+  return [...checks.map((c) => c()), ...fileResult()];
 }

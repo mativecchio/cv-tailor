@@ -1,18 +1,29 @@
 import { useState } from 'react';
 import { describeError } from '../tailor/model';
-import { type ApplyContext, type ApplyDeps, type ApplyState, initialState, isEditable, isResume, type Row, toRow } from './model';
+import {
+  type ApplyContext,
+  type ApplyDeps,
+  type ApplyState,
+  canRemember,
+  initialState,
+  isFillable,
+  isResume,
+  type Row,
+  toRow,
+} from './model';
 
 export function useApplyViewModel({ apply }: ApplyDeps, context: ApplyContext) {
   const [state, setState] = useState(initialState);
   const rows = state.rows ?? [];
   const canAttach = context.cv !== null;
-  const toFill = rows.filter((r) => r.selected && (isEditable(r) ? r.value.trim() !== '' : isResume(r) && canAttach));
+  const toFill = rows.filter((r) => r.selected && (isFillable(r) ? r.value.trim() !== '' : isResume(r) && canAttach));
+  const toRemember = rows.filter((r) => r.remember && canRemember(r) && r.value.trim() !== '');
 
   const editRow = (key: string, change: (row: Row) => Row) =>
     setState((s) => ({ ...s, rows: s.rows?.map((r) => (r.proposal.field.key === key ? change(r) : r)) ?? null }));
 
   const run = async (busy: ApplyState['busy'], operation: () => Promise<Partial<ApplyState>>) => {
-    setState((s) => ({ ...s, busy, error: null }));
+    setState((s) => ({ ...s, busy, error: null, savedCount: null }));
     const changes = await operation().catch((e: unknown) => ({ error: describeError(e).message }));
     setState((s) => ({ ...s, ...changes, busy: null }));
   };
@@ -21,28 +32,33 @@ export function useApplyViewModel({ apply }: ApplyDeps, context: ApplyContext) {
     state,
     canAttach,
     toFill,
-    /** Lo que el usuario tiene que contestar en la página: desplegables y adjuntos que no son el CV. */
-    manual: rows.filter((r) => !isEditable(r) && !isResume(r)),
+    toRemember,
+    /** Adjuntos que no son el CV: los sube el usuario. */
+    manual: rows.filter((r) => r.proposal.field.kind === 'file' && !isResume(r)),
 
     read: () =>
       run('reading', async () => ({ rows: (await apply.propose(context.analysis.profile)).map(toRow), results: null })),
 
+    /** Guarda las respuestas marcadas y escribe en la página lo seleccionado. */
     async fill() {
       const { cv, analysis } = context;
       const resume = toFill.find(isResume);
-      const entries = toFill.filter(isEditable).map((r) => ({ key: r.proposal.field.key, value: r.value }));
+      const entries = toFill.filter(isFillable).map((r) => ({ key: r.proposal.field.key, value: r.value }));
+      const answers = toRemember.map((r) => ({ question: r.proposal.field.label, answer: r.value.trim() }));
       await run('filling', async () => {
+        if (answers.length > 0) await apply.remember(answers);
+        if (entries.length === 0 && !resume) return { savedCount: answers.length };
         const results = await apply.fill(
           entries,
-          resume && cv
-            ? { key: resume.proposal.field.key, cv, profile: analysis.profile, company: analysis.posting.company }
-            : null,
+          resume && cv ? { key: resume.proposal.field.key, cv, profile: analysis.profile, company: analysis.posting.company } : null,
         );
-        return { results: Object.fromEntries(results.map((r) => [r.key, r.status])) };
+        return { savedCount: answers.length, results: Object.fromEntries(results.map((r) => [r.key, r.status])) };
       });
     },
 
-    edit: (key: string, value: string) => editRow(key, (r) => ({ ...r, value, selected: value.trim() !== '' })),
+    edit: (key: string, value: string) =>
+      editRow(key, (r) => ({ ...r, value, selected: isFillable(r) && value.trim() !== '' })),
     toggle: (key: string, selected: boolean) => editRow(key, (r) => ({ ...r, selected })),
+    toggleRemember: (key: string, remember: boolean) => editRow(key, (r) => ({ ...r, remember })),
   };
 }

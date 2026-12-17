@@ -1,4 +1,4 @@
-import type { FillEntry, FillResult, FormField } from '../domain/form/model';
+import type { FillEntry, FillResult, FormField, SavedAnswer } from '../domain/form/model';
 import type { JobPosting, MasterProfile, RequirementMatch, TailoredCV } from '../domain/model';
 
 export type PageReadErrorKind =
@@ -58,6 +58,14 @@ export interface FormPort {
   scan(): Promise<FormField[]>;
   /** Escribe los valores y adjunta el archivo. Nunca envía el formulario. */
   fill(entries: FillEntry[], resume: { key: string; name: string; file: Blob } | null): Promise<FillResult[]>;
+}
+
+/** Respuestas a preguntas de formulario que el usuario quiere reutilizar. */
+export interface AnswersPort {
+  loadAnswers(): Promise<SavedAnswer[]>;
+  /** Reemplaza la respuesta si ya hay una para la misma pregunta. */
+  saveAnswers(answers: SavedAnswer[]): Promise<void>;
+  deleteAnswer(question: string): Promise<void>;
 }
 
 /** Entrega un archivo al usuario. */

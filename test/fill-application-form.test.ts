@@ -15,6 +15,7 @@ describe('FillApplicationForm', () => {
         fill,
       },
       pdf: { render },
+      answers: { loadAnswers: async () => [], saveAnswers: vi.fn() },
     });
     expect(await apply.propose(profile)).toMatchObject([{ value: 'mati@example.com', source: 'email' }]);
 
@@ -26,7 +27,7 @@ describe('FillApplicationForm', () => {
   it('sin CV no renderiza nada', async () => {
     const render = vi.fn();
     const fill = vi.fn(async () => []);
-    const apply = new FillApplicationForm({ form: { scan: async () => [], fill }, pdf: { render } });
+    const apply = new FillApplicationForm({ form: { scan: async () => [], fill }, pdf: { render }, answers: { loadAnswers: async () => [], saveAnswers: vi.fn() } });
     await apply.fill([], null);
     expect(render).not.toHaveBeenCalled();
     expect(fill).toHaveBeenCalledWith([], null);

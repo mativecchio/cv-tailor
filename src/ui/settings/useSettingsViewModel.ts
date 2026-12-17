@@ -21,8 +21,12 @@ export function useSettingsViewModel({ storage, parseProfileJson }: SettingsDeps
           ? {}
           : { profileIssues: profileIssues(e, 'No se pudo leer el perfil.') },
     );
-    void Promise.all([loadKey, loadProfile]).then(([key, profile]) => {
-      if (active) patch({ ...key, ...profile, loading: false });
+    const loadAnswers = storage.loadAnswers().then(
+      (answers): Partial<SettingsState> => ({ answers }),
+      (): Partial<SettingsState> => ({ answersError: 'No se pudieron leer las respuestas guardadas.' }),
+    );
+    void Promise.all([loadKey, loadProfile, loadAnswers]).then(([key, profile, answers]) => {
+      if (active) patch({ ...key, ...profile, ...answers, loading: false });
     });
     return () => {
       active = false;
@@ -49,6 +53,15 @@ export function useSettingsViewModel({ storage, parseProfileJson }: SettingsDeps
         patch({ hasApiKey: false, keyError: null });
       } catch {
         patch({ keyError: 'No se pudo borrar la API key.' });
+      }
+    },
+
+    async deleteAnswer(question: string) {
+      try {
+        await storage.deleteAnswer(question);
+        patch({ answers: await storage.loadAnswers(), answersError: null });
+      } catch {
+        patch({ answersError: 'No se pudo borrar la respuesta.' });
       }
     },
 

@@ -68,6 +68,29 @@ export function SettingsView({ deps }: { deps: SettingsDeps }) {
           </div>
         )}
       </section>
+
+      <section>
+        <h2>Respuestas guardadas</h2>
+        <p className="hint">Se proponen cuando otra oferta hace la misma pregunta. Se guardan desde el formulario de candidatura.</p>
+        {state.answers.length === 0 ? (
+          <p>No hay respuestas guardadas.</p>
+        ) : (
+          <ul className="answers" aria-label="Respuestas guardadas">
+            {state.answers.map(({ question, answer }) => (
+              <li key={question} className="row">
+                <div>
+                  <p>{question}</p>
+                  <p className="hint">{answer}</p>
+                </div>
+                <button type="button" aria-label={`Borrar respuesta: ${question}`} onClick={() => void vm.deleteAnswer(question)}>
+                  Borrar
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {state.answersError && <p role="alert">{state.answersError}</p>}
+      </section>
     </>
   );
 }

@@ -31,6 +31,6 @@ export const dependencies = {
     storage,
     downloads: new BrowserDownloader(),
   }),
-  apply: new FillApplicationForm({ form: new ChromeForm(), pdf }),
+  apply: new FillApplicationForm({ form: new ChromeForm(), pdf, answers: storage }),
   session: new ChromeSessionStore<SavedWork>('work', SAVED_WORK_VERSION),
 };
