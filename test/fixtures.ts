@@ -22,8 +22,8 @@ export const profile: MasterProfile = {
       role: 'Frontend Architect',
       start: '03/2023',
       bullets: [
-        { id: 'temp-1', text: 'Defined MVVM-per-feature architecture for React Native apps' },
-        { id: 'temp-2', text: 'Applied Ports and Adapters to decouple API clients; mentoring of 4 devs' },
+        { id: 'globex-1', text: 'Defined MVVM-per-feature architecture for React Native apps' },
+        { id: 'globex-2', text: 'Applied Ports and Adapters to decouple API clients; mentoring of 4 devs' },
       ],
     },
   ],

@@ -19,7 +19,7 @@ const draft: TailoredCV = {
   summary: 'I build apps',
   skills: [],
   experiences: [
-    { experienceId: 'globex', bullets: [{ sourceId: 'temp-1', text: 'Defined React-Native architecture' }] },
+    { experienceId: 'globex', bullets: [{ sourceId: 'globex-1', text: 'Defined React-Native architecture' }] },
     {
       experienceId: 'initech',
       bullets: [
@@ -199,7 +199,7 @@ describe('Descargar', () => {
     expect(history(data)).toHaveLength(1);
     const { cv } = history(data)[0]!;
     expect(cv.headline).toBe('Senior Mobile Engineer (editado)');
-    expect(cv.experiences.flatMap((e) => e.bullets.map((b) => b.sourceId))).toEqual(['temp-1']);
+    expect(cv.experiences.flatMap((e) => e.bullets.map((b) => b.sourceId))).toEqual(['globex-1']);
     expect(screen.queryByText(/anterior a tus cambios/)).toBeNull();
 
     await user.type(await field('Titular'), '!');

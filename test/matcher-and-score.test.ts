@@ -10,9 +10,9 @@ describe('matchRequirements', () => {
 
   it('encuentra evidencia aunque el perfil use otra forma', () => {
     expect(by('React.js').sourceIds).toEqual(['initech-1']); // perfil dice "ReactJS"
-    expect(by('React-Native').sourceIds).toEqual(['temp-1']);
+    expect(by('React-Native').sourceIds).toEqual(['globex-1']);
     expect(by('TS').sourceIds).toEqual(['initech-1']); // perfil dice "TypeScript"
-    expect(by('Hexagonal Architecture').sourceIds).toEqual(['temp-2']); // "Ports and Adapters"
+    expect(by('Hexagonal Architecture').sourceIds).toEqual(['globex-2']); // "Ports and Adapters"
   });
 
   it('usa extraSkills como evidencia', () => {
@@ -71,7 +71,7 @@ describe('guardTailoredCV', () => {
 
   it('acepta reescrituras con la forma de la oferta', () => {
     const cv = { ...base, experiences: [{ experienceId: 'initech', bullets: [
-      { sourceId: 'initech-1', text: 'Delivered booking flows with React.js and TS at a travel booking platform' },
+      { sourceId: 'initech-1', text: 'Delivered booking flows with React.js and TS for a travel booking platform' },
     ] }] };
     expect(guardTailoredCV(cv, profile, matches).rejected).toEqual([]);
   });
@@ -94,14 +94,14 @@ describe('guardTailoredCV', () => {
 
   it('permite skills declaradas en extraSkills', () => {
     const cv = { ...base, experiences: [{ experienceId: 'globex', bullets: [
-      { sourceId: 'temp-1', text: 'Defined MVVM-per-feature architecture for React Native apps with Expo' },
+      { sourceId: 'globex-1', text: 'Defined MVVM-per-feature architecture for React Native apps with Expo' },
     ] }] };
     expect(guardTailoredCV(cv, profile, matches).rejected).toEqual([]);
   });
 
   it('rechaza bullets colocados en otra experiencia', () => {
     const cv = { ...base, experiences: [{ experienceId: 'initech', bullets: [
-      { sourceId: 'temp-1', text: 'Defined MVVM architecture for React Native apps' },
+      { sourceId: 'globex-1', text: 'Defined MVVM architecture for React Native apps' },
     ] }] };
     const { rejected, cv: out } = guardTailoredCV(cv, profile, matches);
     expect(rejected[0]).toMatchObject({ reason: 'wrong-experience', detail: 'globex' });
@@ -110,7 +110,7 @@ describe('guardTailoredCV', () => {
 
   it('descarta experiencias que no existen en el perfil', () => {
     const cv = { ...base, experiences: [{ experienceId: 'google', bullets: [
-      { sourceId: 'temp-1', text: 'Defined MVVM architecture' },
+      { sourceId: 'globex-1', text: 'Defined MVVM architecture' },
     ] }] };
     const { rejected, cv: out } = guardTailoredCV(cv, profile, matches);
     expect(rejected[0]?.reason).toBe('wrong-experience');
@@ -137,7 +137,7 @@ describe('guardTailoredCV', () => {
   it('rechaza requisitos de la oferta sin respaldo, aunque no estén en el catálogo', () => {
     const cv = { ...base, summary: 'Kotlin developer', experiences: [{ experienceId: 'initech', bullets: [
       { sourceId: 'initech-1', text: 'Built booking flows in React.js and Kotlin' },
-      { sourceId: 'initech-2', text: 'Set up CI/CD and mentoring' }, // mentoring solo consta en temp-2
+      { sourceId: 'initech-2', text: 'Set up CI/CD and mentoring' }, // mentoring solo consta en globex-2
     ] }] };
     const { rejected, cv: out } = guardTailoredCV(cv, profile, matches);
     expect(rejected).toMatchObject([
@@ -152,7 +152,7 @@ describe('guardTailoredCV', () => {
   it('acepta requisitos fuera del catálogo si constan en la fuente o en extraSkills', () => {
     const own = { ...profile, extraSkills: ['Kotlin'] };
     const cv = { ...base, experiences: [{ experienceId: 'globex', bullets: [
-      { sourceId: 'temp-2', text: 'Mentoring of 4 devs, some Kotlin' },
+      { sourceId: 'globex-2', text: 'Mentoring of 4 devs, some Kotlin' },
     ] }] };
     expect(guardTailoredCV(cv, own, matchRequirements(posting, own)).rejected).toEqual([]);
   });

@@ -18,7 +18,7 @@ const draft: TailoredCV = {
         { sourceId: 'initech-2', text: 'Set up CI/CD and Kotlin builds' },
       ],
     },
-    { experienceId: 'globex', bullets: [{ sourceId: 'temp-1', text: 'Defined the architecture of React-Native apps' }] },
+    { experienceId: 'globex', bullets: [{ sourceId: 'globex-1', text: 'Defined the architecture of React-Native apps' }] },
   ],
 };
 

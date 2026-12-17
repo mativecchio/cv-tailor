@@ -49,7 +49,7 @@ const extracted = {
 const tailored = {
   headline: 'Senior Mobile Engineer',
   summary: 'I aim for simple code.',
-  experiences: [{ experienceId: 'globex', bullets: [{ sourceId: 'temp-1', text: 'Defined React-Native architecture' }] }],
+  experiences: [{ experienceId: 'globex', bullets: [{ sourceId: 'globex-1', text: 'Defined React-Native architecture' }] }],
 };
 
 const tailorInput = { posting, profile, matches: matchRequirements(posting, profile) };
@@ -87,13 +87,13 @@ describe('ClaudeLLMAdapter.tailorCV', () => {
     await adapter.tailorCV(tailorInput);
     const sent = JSON.stringify(bodies[0]);
     expect(sent).toContain('React-Native');
-    expect(sent).toContain('temp-1');
+    expect(sent).toContain('globex-1');
     expect(sent).not.toContain('Kotlin');
     expect(sent).not.toContain(profile.contact.email);
   });
 
   it('recorta a 5 bullets por experiencia, conservando el orden', async () => {
-    const bullets = Array.from({ length: 7 }, (_, i) => ({ sourceId: 'temp-1', text: `b${i}` }));
+    const bullets = Array.from({ length: 7 }, (_, i) => ({ sourceId: 'globex-1', text: `b${i}` }));
     const { adapter } = setup({ output: { ...tailored, experiences: [{ experienceId: 'globex', bullets }] } });
     const cv = await adapter.tailorCV(tailorInput);
     expect(cv.experiences[0]?.bullets.map((b) => b.text)).toEqual(['b0', 'b1', 'b2', 'b3', 'b4']);

@@ -10,7 +10,7 @@ const cv: TailoredCV = {
   summary: 'I aim for simple, tested code.',
   skills: ['React-Native (React Native)', 'TS (TypeScript)'],
   experiences: [
-    { experienceId: 'globex', bullets: [{ sourceId: 'temp-1', text: 'Defined React-Native architecture' }] },
+    { experienceId: 'globex', bullets: [{ sourceId: 'globex-1', text: 'Defined React-Native architecture' }] },
     { experienceId: 'initech', bullets: [{ sourceId: 'initech-1', text: 'Built booking flows in React.js' }] },
   ],
 };
