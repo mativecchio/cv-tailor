@@ -1,3 +1,4 @@
+import type { FillEntry, FillResult, FormField } from '../domain/form/model';
 import type { JobPosting, MasterProfile, RequirementMatch, TailoredCV } from '../domain/model';
 
 export type PageReadErrorKind =
@@ -42,6 +43,21 @@ export interface LLMPort {
 
 export interface PdfRendererPort {
   render(cv: TailoredCV, profile: MasterProfile): Promise<{ pdf: Blob; text: string }>;
+}
+
+/** Trabajo en curso que debe sobrevivir a cerrar el panel, no al navegador. */
+export interface SessionStorePort<T> {
+  /** null si no hay nada guardado o es de un formato anterior. */
+  load(): Promise<T | null>;
+  save(value: T): Promise<void>;
+  clear(): Promise<void>;
+}
+
+/** Formulario de candidatura de la pestaña activa. Si no puede entrar, lanza PageReadError. */
+export interface FormPort {
+  scan(): Promise<FormField[]>;
+  /** Escribe los valores y adjunta el archivo. Nunca envía el formulario. */
+  fill(entries: FillEntry[], resume: { key: string; name: string; file: Blob } | null): Promise<FillResult[]>;
 }
 
 /** Entrega un archivo al usuario. */

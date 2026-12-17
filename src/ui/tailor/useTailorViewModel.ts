@@ -1,10 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { TailoredBullet } from '../../domain/model';
 import { type Busy, type CvForm, describeError, initialState, type TailorDeps, type TailorState, toCv, toForm } from './model';
 
-export function useTailorViewModel({ tailor }: TailorDeps) {
+export function useTailorViewModel({ tailor, session }: TailorDeps) {
   const [state, setState] = useState(initialState);
-  const { analysis, draft } = state;
+  const { analysis, draft, restoring } = state;
+
+  useEffect(() => {
+    let active = true;
+    void session
+      .load()
+      .catch(() => null)
+      .then((saved) => {
+        if (active) setState((s) => ({ ...s, ...saved, restoring: false }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [session]);
+
+  // Cada cambio se guarda: el panel se puede cerrar en cualquier momento.
+  useEffect(() => {
+    if (restoring) return;
+    // Si no se puede guardar, solo se pierde la recuperación: no merece interrumpir.
+    void (analysis ? session.save({ analysis, draft }) : session.clear()).catch(() => {});
+  }, [session, restoring, analysis, draft]);
 
   /** Una operación a la vez. Si falla, se conserva lo que ya había. */
   const run = async (busy: Busy, operation: () => Promise<Partial<TailorState>>) => {

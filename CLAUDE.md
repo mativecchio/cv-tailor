@@ -21,4 +21,11 @@ npm run build     # extensión en dist/ (cargar descomprimida en chrome://extens
 
 ## Próximo paso
 
-Fase 1 completa salvo el `.docx` opcional. Falta probarla con la API real y ofertas reales; después, fase 2 (formularios con confirmación).
+Fase 2 en curso: texto y CV adjunto funcionan en Greenhouse. Sigue: desplegables y preguntas sí/no, y probar Lever/Ashby. Las funciones de `src/adapters/form/in-page.ts` se ejecutan en la página: no pueden usar nada de fuera de su cuerpo.
+
+Antes de publicar en GitHub:
+
+1. Probar con la API real y 2-3 ofertas reales. Cada fallo se cierra con su test.
+2. Añadir `LICENSE` (MIT).
+3. Revisar el README.
+4. Crear el repo y hacer push. El nombre y si es público o privado los decide Matias; nada de push sin su confirmación.

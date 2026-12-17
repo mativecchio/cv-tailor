@@ -42,3 +42,8 @@ li .hint { margin: 0 0 4px; }
 /* Siempre a la vista: la acción puede estar lejos del punto de scroll. */
 .feedback { position: sticky; bottom: 0; background: Canvas; }
 .feedback > * { padding: 8px 0; margin: 0; }
+.fill-row { margin-bottom: 12px; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 4px; }
+.check input { flex: none; margin: 4px 0 0; }
+.fill-row input:not([type='checkbox']) { width: 100%; }
+.warning { color: var(--error); font-size: 12px; margin: 4px 0 0; }

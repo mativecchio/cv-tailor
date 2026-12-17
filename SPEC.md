@@ -28,12 +28,15 @@ src/
     tailor-cv-for-posting.ts caso de uso fase 1, por pasos: analyze, generate, review, download
   adapters/llm/              ClaudeLLMAdapter, StoredKeyLLM (lee la key guardada), prompts y schemas zod
   adapters/page/             DomPageReader
-  adapters/storage/          ChromeStorage y validación del perfil
+  adapters/storage/          ChromeStorage, ChromeSessionStore y validación del perfil
   adapters/pdf/              ReactPdfRenderer; `cv-lines.ts` es la fuente común del PDF y del texto plano
   adapters/download/         BrowserDownloader
   ui/sidepanel/              punto de entrada React y composición de dependencias
   ui/settings/               API key y perfil
   ui/tailor/                 Analizar → Revisar → Descargar
+  ui/apply/                  Formulario de candidatura (fase 2)
+  domain/form/               campos del formulario y propuesta de valores
+  adapters/form/             lectura y relleno dentro de la página (in-page.ts)
   background.ts              abre el sidepanel desde el icono
 ```
 
@@ -71,6 +74,7 @@ src/
 - [x] La descarga usa siempre el texto que hay en pantalla y guarda esa versión en el historial (una entrada por análisis).
 - [x] Si una edición menciona algo que el perfil no respalda, avisa pero no la borra.
 - [x] Al volver de Ajustes se recalculan requisitos y score con el perfil nuevo, sin llamar al LLM.
+- [x] Cerrar y volver a abrir el panel conserva el análisis y el CV con tus cambios (`chrome.storage.session`: se borra al cerrar el navegador).
 - [ ] Opcional: exportar `.docx`.
 
 ### Prompt de `tailorCV` (requisitos)
@@ -80,7 +84,22 @@ src/
 - Reglas: reescribir usando la forma literal de la oferta, priorizar bullets que cubran must, máximo 4–5 bullets por experiencia, sin superlativos vacíos, idioma = `posting.language`.
 - El summary formula la calidad como aspiración ("what I aim for"), no como afirmación.
 
-## Fase 2: Formularios con confirmación
+## Fase 2: Formularios con confirmación ⏳
+
+### Criterios de aceptación
+
+- [x] Lee los campos del formulario de candidatura (el `<form>` con más campos) con su etiqueta, tipo y si es obligatorio.
+- [x] Propone nombre, apellidos, email, teléfono, LinkedIn, GitHub y ciudad desde el perfil, solo con etiquetas cortas y claras. No adivina preguntas ni desplegables.
+- [x] No marca para rellenar un campo que ya tiene valor en la página.
+- [x] Escribe con el setter nativo + `input`/`change` (probado con un input controlado por React y en Greenhouse real) y comprueba que el valor se queda.
+- [x] Adjunta el CV con sus cambios como `CV_<Nombre>_<Empresa>.pdf`; si la página sustituye el campo, lo indica como "compruébalo".
+- [x] Nunca envía el formulario (test).
+- [ ] Desplegables y preguntas sí/no (los desplegables propios de Greenhouse no son `<select>`).
+- [ ] Probado en Lever, Ashby, Workable y Teamtailor.
+- [ ] Formularios dentro de iframes de otro dominio (`activeTab` solo da acceso a la página principal).
+
+Visto en Greenhouse (job-boards.greenhouse.io): al adjuntar, sube el archivo a su S3 en ese momento, antes de enviar la candidatura. La UI lo avisa.
+
 
 - Adapters por ATS: Greenhouse, Lever, Ashby, Workable, Teamtailor. Filler genérico (labels + LLM) como fallback.
 - `ProposeFormFill` → tabla campo → valor propuesto → el usuario edita o aprueba cada fila → `ApplyFormFill`.

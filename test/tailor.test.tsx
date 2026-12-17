@@ -30,7 +30,25 @@ const draft: TailoredCV = {
   ],
 };
 
-function setup(overrides: Partial<TailorPorts> = {}, data: Record<string, unknown> = { profile }) {
+import { ChromeSessionStore } from '../src/adapters/storage/chrome-session-store';
+import type { SavedWork } from '../src/ui/tailor/model';
+import { FillApplicationForm } from '../src/application/fill-application-form';
+import type { FillEntry, FillResult, FormField } from '../src/domain/form/model';
+
+const FORM: FormField[] = [
+  { key: 'id:first_name', label: 'First Name', kind: 'text', required: true, currentValue: '', autocomplete: 'given-name' },
+  { key: 'id:email', label: 'Email', kind: 'text', required: true, currentValue: 'old@x.com', autocomplete: 'email' },
+  { key: 'id:phone', label: 'Phone', kind: 'text', required: false, currentValue: '', inputType: 'tel' },
+  { key: 'id:resume', label: 'Resume/CV', kind: 'file', required: true, currentValue: '' },
+  { key: 'id:q1', label: 'Why us?', kind: 'textarea', required: true, currentValue: '' },
+  { key: 'id:q2', label: 'Do you need a visa?', kind: 'choice', required: true, currentValue: '' },
+];
+
+function setup(
+  overrides: Partial<TailorPorts> = {},
+  data: Record<string, unknown> = { profile },
+  sessionData: Record<string, unknown> = {},
+) {
   const storage = new ChromeStorage({
     get: async (key) => (key in data ? { [key]: data[key] } : {}),
     set: async (items) => void Object.assign(data, items),
@@ -39,23 +57,36 @@ function setup(overrides: Partial<TailorPorts> = {}, data: Record<string, unknow
   const save = vi.fn<(file: Blob, fileName: string) => void>();
   const extractPosting = vi.fn(async (): Promise<JobPosting> => posting);
   const tailorCV = vi.fn(async () => draft);
+  const tailorPdf = {
+    render: async (cv: TailoredCV, p: MasterProfile) => {
+      const text = cvLines(cv, p).map((l) => l.text).join('\n');
+      return { pdf: new Blob([text]), text };
+    },
+  };
   const tailor = new TailorCvForPosting({
     page: { readCurrentPage: async () => ({ url: posting.url, title: 't', text: 'x' }) },
     llm: { extractPosting, tailorCV },
-    pdf: {
-      render: async (cv: TailoredCV, p: MasterProfile) => {
-        const text = cvLines(cv, p).map((l) => l.text).join('\n');
-        return { pdf: new Blob([text]), text };
-      },
-    },
+    pdf: tailorPdf,
     storage,
     downloads: { save },
     ...overrides,
   });
-  render(<App deps={{ storage, parseProfileJson, tailor }} />);
+  const session = new ChromeSessionStore<SavedWork>('work', 1, {
+    get: async (key) => (key in sessionData ? { [key]: sessionData[key] } : {}),
+    set: async (items) => void Object.assign(sessionData, items),
+    remove: async (key) => void delete sessionData[key],
+  });
+  const scan = vi.fn(async (): Promise<FormField[]> => FORM);
+  const fill = vi.fn(async (entries: FillEntry[], resume: { key: string } | null): Promise<FillResult[]> => [
+    ...entries.map((e) => ({ key: e.key, status: e.key === 'id:phone' ? ('rejected' as const) : ('filled' as const) })),
+    ...(resume ? [{ key: resume.key, status: 'filled' as const }] : []),
+  ]);
+  const apply = new FillApplicationForm({ form: { scan, fill }, pdf: tailorPdf });
+  const deps = { storage, parseProfileJson, tailor, session, apply };
+  render(<App deps={deps} />);
   const user = userEvent.setup();
   const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }));
-  return { data, user, click, save, extractPosting, tailorCV, storage };
+  return { data, user, click, save, extractPosting, tailorCV, storage, deps, sessionData, scan, fill };
 }
 const history = (data: Record<string, unknown>) =>
   Object.entries(data).filter(([k]) => k.startsWith('application:')).map(([, v]) => v as { cv: TailoredCV });
@@ -237,5 +268,87 @@ describe('Descargar', () => {
     await click('Ajustes');
     await click('Volver');
     expect((await field('Titular')).value).toBe('Senior Mobile Engineer X');
+  });
+});
+
+describe('Cerrar y abrir el panel', () => {
+  it('conserva el análisis y el CV con tus cambios', async () => {
+    const { user, click, deps, extractPosting, tailorCV } = setup();
+    await click('Analizar oferta');
+    await click('Generar CV');
+    await user.type(await field('Titular'), ' X');
+    await vi.waitFor(async () => expect((await deps.session.load())?.draft?.form.headline).toBe('Senior Mobile Engineer X'));
+    cleanup();
+
+    render(<App deps={deps} />);
+    expect((await field('Titular')).value).toBe('Senior Mobile Engineer X');
+    expect(screen.getByText(/anterior a tus cambios/)).not.toBeNull();
+    expect(screen.getByRole('list', { name: 'Descartado' })).not.toBeNull();
+    expect(extractPosting).toHaveBeenCalledTimes(1);
+    expect(tailorCV).toHaveBeenCalledTimes(1);
+  });
+
+  it('conserva un análisis aunque aún no haya CV', async () => {
+    const { click, deps } = setup();
+    await click('Analizar oferta');
+    await screen.findByRole('button', { name: 'Generar CV' });
+    await vi.waitFor(async () => expect(await deps.session.load()).not.toBeNull());
+    cleanup();
+    render(<App deps={deps} />);
+    await screen.findByRole('button', { name: 'Generar CV' });
+  });
+
+  it('si lo guardado no se puede leer, empieza de cero', async () => {
+    const { deps } = setup();
+    cleanup();
+    render(<App deps={{ ...deps, session: { ...deps.session, load: () => Promise.reject(new Error('x')), save: async () => {}, clear: async () => {} } }} />);
+    await screen.findByRole('button', { name: 'Analizar oferta' });
+  });
+});
+
+describe('Rellenar el formulario', () => {
+  const row = (label: string) => screen.findByRole('group', { name: label });
+
+  it('propone valores, deja elegir qué rellenar y nunca adjunta un CV que no existe', async () => {
+    const { user, click, fill } = setup();
+    await click('Analizar oferta');
+    await click('Leer formulario');
+    expect((within(await row('First Name')).getByRole('textbox') as HTMLInputElement).value).toBe('Mati');
+    expect((within(await row('First Name')).getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+    // Ya tenía un valor en la página: no se pisa salvo que lo marques
+    expect((within(await row('Email')).getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+    expect(within(await row('Resume/CV')).getByText(/Genera el CV para adjuntarlo/)).not.toBeNull();
+    expect(screen.getByRole('list', { name: 'Rellénalos tú en el formulario' }).textContent).toContain('Do you need a visa?');
+
+    await user.type(within(await row('Why us?')).getByRole('textbox'), 'Porque sí');
+    expect((within(await row('Why us?')).getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+    await click('Rellenar 2 campos');
+    expect(fill).toHaveBeenCalledWith(
+      [{ key: 'id:first_name', value: 'Mati' }, { key: 'id:q1', value: 'Porque sí' }],
+      null,
+    );
+    await screen.findByText(/Revisa el formulario y envíalo tú/);
+  });
+
+  it('adjunta el CV editado e informa de lo que la página no aceptó', async () => {
+    const { user, click, fill } = setup({}, { profile: { ...profile, contact: { ...profile.contact, phone: '+34 600' } } });
+    await click('Analizar oferta');
+    await click('Generar CV');
+    await user.type(await field('Titular'), ' X');
+    await click('Leer formulario');
+    expect((within(await row('Resume/CV')).getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+    await click('Rellenar 3 campos');
+    const resume = fill.mock.calls[0]![1] as unknown as { cv: TailoredCV };
+    expect(resume).toMatchObject({ key: 'id:resume', name: 'CV_Mati_Acme.pdf' });
+    expect(within(await row('Phone')).getByText(/no aceptó el valor/)).not.toBeNull();
+    expect(within(await row('First Name')).getByText('Rellenado')).not.toBeNull();
+  });
+
+  it('si la página no tiene formulario, lo dice', async () => {
+    const { click, scan } = setup();
+    scan.mockResolvedValue([]);
+    await click('Analizar oferta');
+    await click('Leer formulario');
+    await screen.findByText(/No encuentro un formulario/);
   });
 });

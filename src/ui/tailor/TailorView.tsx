@@ -13,7 +13,8 @@ import {
 import type { TailorViewModel } from './useTailorViewModel';
 
 export function TailorView({ vm, onOpenSettings }: { vm: TailorViewModel; onOpenSettings: () => void }) {
-  const { busy, error, analysis, draft, downloaded } = vm.state;
+  const { restoring, busy, error, analysis, draft, downloaded } = vm.state;
+  if (restoring) return <p>Cargando…</p>;
   return (
     <fieldset className="plain" disabled={busy !== null}>
       <button type="button" className={analysis ? undefined : 'primary'} onClick={() => void vm.analyze()}>

@@ -1,15 +1,18 @@
 import { useState } from 'react';
+import { ApplyView } from '../apply/ApplyView';
+import type { ApplyDeps } from '../apply/model';
 import type { SettingsDeps } from '../settings/model';
 import { SettingsView } from '../settings/SettingsView';
-import type { TailorDeps } from '../tailor/model';
+import { type TailorDeps, toCv } from '../tailor/model';
 import { TailorView } from '../tailor/TailorView';
 import { useTailorViewModel } from '../tailor/useTailorViewModel';
 
 /** Raíz del sidepanel. El estado del CV vive aquí para no perderse al abrir Ajustes. */
-export function App({ deps }: { deps: SettingsDeps & TailorDeps }) {
+export function App({ deps }: { deps: SettingsDeps & TailorDeps & ApplyDeps }) {
   const [inSettings, setInSettings] = useState(false);
   const tailor = useTailorViewModel(deps);
 
+  const { analysis, draft } = tailor.state;
   const closeSettings = () => {
     setInSettings(false);
     void tailor.refreshProfile();
@@ -27,7 +30,16 @@ export function App({ deps }: { deps: SettingsDeps & TailorDeps }) {
           {inSettings ? 'Volver' : 'Ajustes'}
         </button>
       </header>
-      {inSettings ? <SettingsView deps={deps} /> : <TailorView vm={tailor} onOpenSettings={() => setInSettings(true)} />}
+      {inSettings ? (
+        <SettingsView deps={deps} />
+      ) : (
+        <>
+          <TailorView vm={tailor} onOpenSettings={() => setInSettings(true)} />
+          {analysis && !tailor.state.restoring && (
+            <ApplyView deps={deps} context={{ analysis, cv: draft && toCv(draft.base, draft.form) }} />
+          )}
+        </>
+      )}
     </main>
   );
 }

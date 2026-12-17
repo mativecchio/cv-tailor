@@ -1,4 +1,5 @@
 import { PageReadError, type PageReaderPort } from '../../application/ports';
+import { runInActiveTab } from './active-tab';
 import { extractMainText } from './extract-main-text';
 
 export interface TabSnapshot {
@@ -7,18 +8,10 @@ export interface TabSnapshot {
   html: string;
 }
 
-/** Copia del DOM de la pestaña activa. Requiere `activeTab` (clic en el icono) y `scripting`. */
-export async function snapshotActiveTab(): Promise<TabSnapshot> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined) throw new Error('No hay pestaña activa');
-  const [injection] = await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    // Se ejecuta en la página: no puede usar nada de este módulo.
-    func: () => ({ url: location.href, title: document.title, html: document.documentElement.outerHTML }),
-  });
-  if (!injection?.result) throw new Error('La página no devolvió contenido');
-  return injection.result;
-}
+/** Copia del DOM de la pestaña activa. */
+export const snapshotActiveTab = (): Promise<TabSnapshot> =>
+  // Se ejecuta en la página: no puede usar nada de este módulo.
+  runInActiveTab(() => ({ url: location.href, title: document.title, html: document.documentElement.outerHTML }), []);
 
 export class DomPageReader implements PageReaderPort {
   constructor(private readonly snapshot: () => Promise<TabSnapshot> = snapshotActiveTab) {}

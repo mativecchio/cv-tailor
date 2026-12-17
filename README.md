@@ -23,6 +23,19 @@ En **Ajustes**:
 2. **Analizar oferta** → **Generar CV** → edita lo que quieras → **Descargar PDF**.
 3. El PDF se descarga como `CV_<Nombre>_<Empresa>.pdf` y se guarda también en el historial.
 
+Si cierras el panel y lo vuelves a abrir, recuperas el análisis y el CV con tus cambios. Se borran al cerrar Chrome o recargar la extensión.
+
+### Rellenar el formulario de candidatura (fase 2, en curso)
+
+Con el formulario abierto en la misma pestaña, pulsa **Leer formulario** en la sección *Formulario de candidatura*:
+
+- Propone nombre, apellidos, email, teléfono, LinkedIn, GitHub y ciudad desde tu perfil, y adjunta el CV con tus cambios.
+- Solo rellena las filas que marques. Si un campo ya tiene valor en la página, no viene marcado.
+- Las preguntas abiertas quedan vacías para que las escribas tú. Los desplegables salen en la lista *Rellénalos tú en el formulario*.
+- **Nunca envía el formulario.** Revísalo y pulsa enviar tú.
+
+Probado en Greenhouse (`job-boards.greenhouse.io`). Greenhouse sube el CV a sus servidores en cuanto se adjunta, antes de que envíes la candidatura.
+
 ## Comandos
 
 ```bash
@@ -36,7 +49,7 @@ En esta máquina, los tests se lanzan con `npx vitest run --maxWorkers=1 --minWo
 
 ### Prueba E2E
 
-`npm run e2e` necesita **Google Chrome instalado** (por defecto en `/Applications/Google Chrome.app`; otra ruta con `CHROME_PATH=...`). Usa `puppeteer-core` con la extensión de `dist`, sirve una oferta en localhost, pulsa de verdad el icono de la extensión y simula las respuestas de la API de Claude. Recorre el flujo hasta descargar el PDF.
+`npm run e2e` necesita **Google Chrome instalado** (por defecto en `/Applications/Google Chrome.app`; otra ruta con `CHROME_PATH=...`). Usa `puppeteer-core` con la extensión de `dist`, sirve una oferta en localhost, pulsa de verdad el icono de la extensión y simula las respuestas de la API de Claude. Recorre el flujo hasta descargar el PDF. No cubre el relleno de formularios.
 
 Con `node scripts/e2e-flow.mjs real` llama a la API de verdad con una key falsa y debe mostrar el error de API key.
 
@@ -44,10 +57,12 @@ El perfil de Chrome, las descargas y las capturas van a un directorio temporal n
 
 ## Limitaciones conocidas
 
-- Al cerrar el panel se pierde el CV que no se haya descargado.
+- Al cerrar Chrome o recargar la extensión se pierde el CV que no se haya descargado.
+- Formularios: aún no rellena desplegables ni preguntas sí/no, y solo se ha probado en Greenhouse.
+- Formularios: el adjunto del CV en Greenhouse no se ha comprobado con la subida real; el panel lo marca como «compruébalo en la página».
 - Las skills escritas a mano no pasan por el guard.
 - El guard no detecta cifras infladas ni tecnologías que no estén ni en el catálogo ni en la oferta.
-- No lee ofertas dentro de iframes.
+- No lee ofertas ni formularios dentro de iframes de otro dominio (habitual cuando una empresa incrusta Greenhouse en su web).
 - La fuente del PDF no tiene caracteres no latinos (ni la «ł»).
 - El historial se guarda, pero aún no hay pantalla para verlo.
 - Aún no se ha probado con respuestas reales de la API de Claude.

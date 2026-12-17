@@ -1,10 +1,14 @@
+import { ChromeForm } from '../../adapters/form/chrome-form';
 import { BrowserDownloader } from '../../adapters/download/browser-downloader';
 import { StoredKeyLLM } from '../../adapters/llm/stored-key-llm';
 import { DomPageReader } from '../../adapters/page/dom-page-reader';
+import { ChromeSessionStore } from '../../adapters/storage/chrome-session-store';
 import { ChromeStorage } from '../../adapters/storage/chrome-storage';
 import { parseProfileJson } from '../../adapters/storage/profile-schema';
 import type { PdfRendererPort } from '../../application/ports';
+import { FillApplicationForm } from '../../application/fill-application-form';
 import { TailorCvForPosting } from '../../application/tailor-cv-for-posting';
+import { SAVED_WORK_VERSION, type SavedWork } from '../tailor/model';
 
 const storage = new ChromeStorage();
 
@@ -27,4 +31,6 @@ export const dependencies = {
     storage,
     downloads: new BrowserDownloader(),
   }),
+  apply: new FillApplicationForm({ form: new ChromeForm(), pdf }),
+  session: new ChromeSessionStore<SavedWork>('work', SAVED_WORK_VERSION),
 };

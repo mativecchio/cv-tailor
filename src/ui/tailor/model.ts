@@ -1,4 +1,4 @@
-import { LLMError, type LLMErrorKind, PageReadError, ProfileError } from '../../application/ports';
+import { LLMError, type LLMErrorKind, PageReadError, ProfileError, type SessionStorePort } from '../../application/ports';
 import type { Analysis, Review, TailorCvForPosting } from '../../application/tailor-cv-for-posting';
 import type { ScoredRequirement } from '../../domain/ats-scorer';
 import type { Rejection } from '../../domain/cv/tailored-cv-guard';
@@ -6,7 +6,13 @@ import type { MasterProfile, Priority, RequirementMatch, TailoredCV } from '../.
 
 export interface TailorDeps {
   tailor: Pick<TailorCvForPosting, 'analyze' | 'rematch' | 'generate' | 'review' | 'download'>;
+  session: SessionStorePort<SavedWork>;
 }
+
+/** Lo que se recupera al volver a abrir el panel. */
+export type SavedWork = Pick<TailorState, 'analysis' | 'draft'>;
+/** Súbelo si cambia la forma de SavedWork: lo guardado con otro formato se ignora. */
+export const SAVED_WORK_VERSION = 1;
 
 /** El CV como se edita: las skills son un texto y las experiencias siguen el orden del perfil. */
 export interface CvForm {
@@ -33,6 +39,8 @@ export interface UserError {
 }
 
 export interface TailorState {
+  /** Leyendo el trabajo guardado de la sesión anterior del panel. */
+  restoring: boolean;
   busy: Busy | null;
   error: UserError | null;
   analysis: Analysis | null;
@@ -40,7 +48,7 @@ export interface TailorState {
   downloaded: { historySaved: boolean } | null;
 }
 
-export const initialState: TailorState = { busy: null, error: null, analysis: null, draft: null, downloaded: null };
+export const initialState: TailorState = { restoring: true, busy: null, error: null, analysis: null, draft: null, downloaded: null };
 
 export const BUSY_LABEL: Record<Busy, string> = {
   analyzing: 'Leyendo la oferta…',
