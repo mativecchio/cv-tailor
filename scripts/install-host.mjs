@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /*
- * Instala el conector que deja a la extensión usar una CLI de este ordenador (Claude Code…).
+ * Instala el conector que deja a la extensión usar Claude Code en este ordenador.
  *
- *   npm run install-host                    # Claude Code
- *   npm run install-host -- --tool copilot  # copilot | gemini | codex (sin probar)
+ *   npm run install-host                    # Claude Code (la única CLI soportada por ahora)
  *   npm run install-host -- --uninstall
  *
  * Escribe ~/.config/cv-tailor/ (conector y config.json) y el manifiesto de native messaging de Chrome.
@@ -18,7 +17,6 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const HOST_NAME = 'com.cv_tailor.cli';
-const TOOLS = ['claude', 'copilot', 'gemini', 'codex'];
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(homedir(), '.config', 'cv-tailor');
 const hostFile = join(dir, 'host.mjs');
@@ -50,10 +48,8 @@ if (args.includes('--uninstall')) {
   process.exit(0);
 }
 
-const toolArg = args[args.indexOf('--tool') + 1];
-const tool = args.includes('--tool') ? toolArg : undefined;
-if (tool !== undefined && !TOOLS.includes(tool)) {
-  console.error(`--tool debe ser uno de: ${TOOLS.join(', ')}`);
+if (args.includes('--tool')) {
+  console.error('--tool ya no existe: el conector solo ejecuta Claude Code por ahora.');
   process.exit(1);
 }
 
@@ -82,11 +78,10 @@ const which = (name) => {
   }
 };
 
-// Se conserva la configuración existente salvo que se pida otra herramienta.
+// Se conserva la configuración existente si es de Claude Code (p. ej. con otra ruta o timeoutMs).
 let config = existsSync(configFile) ? JSON.parse(readFileSync(configFile, 'utf8')) : null;
-if (!config || tool) {
-  const chosen = tool ?? 'claude';
-  config = { tool: chosen, command: which(chosen) ?? chosen };
+if (config?.tool !== 'claude') {
+  config = { tool: 'claude', command: which('claude') ?? 'claude' };
   writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
 }
 
@@ -107,6 +102,6 @@ writeFileSync(
 );
 
 console.log(`Conector instalado para la extensión ${id}.`);
-console.log(`  CLI: ${config.tool} → ${config.command}${existsSync(config.command) ? '' : '  (¡no encontrada! revisa config.json)'}`);
+console.log(`  CLI: Claude Code → ${config.command}${existsSync(config.command) ? '' : '  (¡no encontrada! revisa config.json)'}`);
 console.log(`  Configuración: ${configFile}`);
 console.log('Recarga la extensión en chrome://extensions y elige «CLI en este ordenador» en Ajustes.');
