@@ -390,3 +390,19 @@ it('fillFormInPage pulsa el menú visible de Teamtailor para que lo marcado se v
   expect(document.querySelector('[data-value="7"]')!.getAttribute('aria-checked')).toBe('true');
   expect((document.getElementById('c_1') as HTMLInputElement).checked).toBe(false);
 });
+
+it('scanFormInPage lee el maxlength de un campo de texto, si lo hay', () => {
+  document.body.innerHTML = `<form>
+    <label for="why">Why us?</label><textarea id="why" maxlength="500"></textarea>
+    <label for="notes">Notes</label><textarea id="notes"></textarea>
+    <label for="bad">Bad</label><textarea id="bad" maxlength="abc"></textarea>
+    <label for="site">Website</label><input id="site" type="text" maxlength="80">
+  </form>`;
+  expect(Object.fromEntries(scanFormInPage().map((f) => [f.key, f.maxLength]))).toEqual({
+    'id:why': 500,
+    'id:notes': undefined,
+    'id:bad': undefined,
+    'id:site': 80,
+  });
+  expect(scanFormInPage().find((f) => f.key === 'id:notes')).not.toHaveProperty('maxLength');
+});

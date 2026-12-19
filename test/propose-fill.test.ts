@@ -1,7 +1,7 @@
 import type { MasterProfile } from '../src/domain/model';
 import type { FormField, SavedAnswer } from '../src/domain/form/model';
 import { questionKey } from '../src/domain/form/propose-fill';
-import { proposeFill } from '../src/domain/form/propose-fill';
+import { proposeFill, writtenForOtherCompany } from '../src/domain/form/propose-fill';
 import { profile } from './fixtures';
 
 const field = (key: string, label: string, extra: Partial<FormField> = {}): FormField => ({
@@ -168,5 +168,30 @@ describe('proposeFill con respuestas guardadas', () => {
 
   it('questionKey ignora mayúsculas, acentos, signos y espacios', () => {
     expect(questionKey('  ¿Necesitas VISADO? * ')).toBe(questionKey('necesitas visado'));
+  });
+});
+
+describe('empresa de una respuesta guardada', () => {
+  const why = field('id:why', 'Why do you want to join us?', { kind: 'textarea' });
+
+  it('la propuesta guardada lleva la empresa para la que se escribió', () => {
+    const [p] = proposeFill([why], fullProfile, [{ question: why.label, answer: 'I love Acme.', company: 'Acme' }]);
+    expect(p).toMatchObject({ source: 'saved', value: 'I love Acme.', savedFor: 'Acme' });
+  });
+
+  it('sin empresa guardada (respuestas antiguas) no hay savedFor', () => {
+    const [p] = proposeFill([why], fullProfile, [{ question: why.label, answer: 'Because.' }]);
+    expect(p).not.toHaveProperty('savedFor');
+  });
+
+  it.each([
+    ['otra empresa y la nombra', 'Acme', 'I love Acme.', 'Globex', 'Acme'],
+    ['la misma empresa (sin acentos ni mayúsculas)', 'Acmé', 'I love Acme.', 'ACME', null],
+    ['otra empresa, pero no la nombra', 'Acme', 'I love the product.', 'Globex', null],
+    ['sin empresa guardada', undefined, 'I love Acme.', 'Globex', null],
+    ['sin análisis, y la nombra', 'Acme', 'I love Acme.', null, 'Acme'],
+    ['sin análisis, y no la nombra', 'Acme', 'I love it.', null, null],
+  ])('aviso: %s', (_, savedFor, value, company, expected) => {
+    expect(writtenForOtherCompany(savedFor, value, company)).toBe(expected);
   });
 });

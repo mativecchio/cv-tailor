@@ -1,4 +1,5 @@
 import type { MasterProfile } from '../model';
+import { mentionsTerm } from '../requirement-matcher';
 import { isConsent } from './consent';
 import { type FieldProposal, type FormField, joinChoices, type ProfileFact, type SavedAnswer, splitChoices } from './model';
 
@@ -45,7 +46,7 @@ function facts(profile: MasterProfile): Record<Exclude<ProfileFact, 'resume'>, s
  */
 export function proposeFill(fields: FormField[], profile: MasterProfile, answers: SavedAnswer[] = []): FieldProposal[] {
   const known = facts(profile);
-  const saved = new Map(answers.map((a) => [questionKey(a.question), a.answer]));
+  const saved = new Map(answers.map((a) => [questionKey(a.question), a]));
   const none = (field: FormField): FieldProposal => ({ field, value: '', source: null });
 
   return fields.map((field) => {
@@ -60,17 +61,29 @@ export function proposeFill(fields: FormField[], profile: MasterProfile, answers
       if (value) return { field, value, source: rule!.fact };
     }
 
-    const answer = saved.get(questionKey(field.label));
-    if (answer === undefined) return none(field);
+    const stored = saved.get(questionKey(field.label));
+    if (stored === undefined) return none(field);
+    const answer = stored.answer;
+    const from = stored.company === undefined ? {} : { savedFor: stored.company };
     if (field.kind === 'multi') {
       // Solo las opciones que existen en esta pregunta, con su texto exacto
       const chosen = splitChoices(answer).map((a) => field.options?.find((o) => questionKey(o) === questionKey(a)));
       if (chosen.length === 0 || chosen.some((o) => o === undefined)) return none(field);
-      return { field, value: joinChoices(chosen as string[]), source: 'saved' };
+      return { field, value: joinChoices(chosen as string[]), source: 'saved', ...from };
     }
-    if (field.kind !== 'select') return { field, value: answer, source: 'saved' };
+    if (field.kind !== 'select') return { field, value: answer, source: 'saved', ...from };
     // En un select solo vale una opción que exista, con su texto exacto
     const option = field.options?.find((o) => questionKey(o) === questionKey(answer));
-    return option ? { field, value: option, source: 'saved' } : none(field);
+    return option ? { field, value: option, source: 'saved', ...from } : none(field);
   });
+}
+
+/**
+ * Empresa sobre la que avisar: la respuesta guardada se escribió para otra empresa y el texto aún
+ * la nombra. Sin análisis (`company` null) no se sabe cuál es la actual: avisa si la nombra.
+ */
+export function writtenForOtherCompany(savedFor: string | undefined, value: string, company: string | null): string | null {
+  if (savedFor === undefined || savedFor.trim() === '') return null;
+  if (company !== null && fold(company) === fold(savedFor)) return null;
+  return mentionsTerm(value, savedFor) ? savedFor : null;
 }

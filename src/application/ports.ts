@@ -1,4 +1,4 @@
-import type { FillEntry, FillResult, FormField, SavedAnswer } from '../domain/form/model';
+import type { DraftedAnswer, FillEntry, FillResult, FormField, OpenQuestion, SavedAnswer } from '../domain/form/model';
 import type { JobPosting, MasterProfile, RequirementMatch, TailoredCV } from '../domain/model';
 
 export type PageReadErrorKind =
@@ -42,6 +42,13 @@ export class LLMError extends Error {
 export interface LLMPort {
   extractPosting(page: { url: string; title: string; text: string }): Promise<JobPosting>;
   tailorCV(input: { posting: JobPosting; profile: MasterProfile; matches: RequirementMatch[] }): Promise<TailoredCV>;
+  /** Una respuesta por pregunta respondida; las que el LLM no respondió no aparecen. */
+  draftAnswers(input: {
+    posting: JobPosting;
+    profile: MasterProfile;
+    matches: RequirementMatch[];
+    questions: OpenQuestion[];
+  }): Promise<DraftedAnswer[]>;
 }
 
 export interface PdfRendererPort {

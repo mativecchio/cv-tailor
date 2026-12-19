@@ -147,6 +147,9 @@ export function scanFormInPage(): FormField[] {
     const autocomplete = el.getAttribute('autocomplete');
     if (autocomplete && autocomplete !== 'off' && !isChoice) field.autocomplete = autocomplete;
     if (isInput && !isFile && !isChoice) field.inputType = el.type;
+    // Solo un número entero positivo: lo demás (vacío, "abc", 0) es como no tenerlo
+    const maxLength = Number(el.getAttribute('maxlength'));
+    if (!isFile && !isChoice && el.hasAttribute('maxlength') && Number.isInteger(maxLength) && maxLength > 0) field.maxLength = maxLength;
     fields.push(field);
   }
   return fields;

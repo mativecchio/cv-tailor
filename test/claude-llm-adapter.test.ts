@@ -100,6 +100,24 @@ describe('ClaudeLLMAdapter.tailorCV', () => {
   });
 });
 
+describe('ClaudeLLMAdapter.draftAnswers', () => {
+  const draftInput = { ...tailorInput, questions: [{ key: 'id:why', question: 'Why Acme?' }] };
+
+  it('pide las respuestas con esfuerzo medio y schema, y las devuelve por clave', async () => {
+    const { adapter, bodies } = setup({ output: { answers: [{ id: 'q1', answer: 'Because.' }] } });
+    expect(await adapter.draftAnswers(draftInput)).toEqual([{ key: 'id:why', answer: 'Because.' }]);
+    expect(bodies[0].output_config.effort).toBe('medium');
+    expect(bodies[0].output_config.format).toMatchObject({ type: 'json_schema' });
+    expect(JSON.stringify(bodies[0].messages)).toContain('Why Acme?');
+    expect(JSON.stringify(bodies[0])).not.toContain(profile.contact.email);
+  });
+
+  it('si el modelo rechaza la petición lanza refusal', async () => {
+    const { adapter } = setup({ text: '', stop_reason: 'refusal' });
+    await expect(adapter.draftAnswers(draftInput)).rejects.toMatchObject({ kind: 'refusal' });
+  });
+});
+
 describe('ClaudeLLMAdapter: errores', () => {
   it.each([
     ['no es JSON', { text: 'Sure! Here it is' }, 'invalid-output'],

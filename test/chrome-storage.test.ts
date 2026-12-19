@@ -136,6 +136,24 @@ describe('ChromeStorage: respuestas guardadas', () => {
     expect(await storage.loadAnswers()).toEqual([{ question: 'Start date', answer: 'ASAP' }]);
   });
 
+  it('conserva la empresa de cada respuesta al guardar otra, reemplazar y borrar', async () => {
+    const a = area();
+    const storage = new ChromeStorage(a);
+    await storage.saveAnswers([{ question: 'Why us?', answer: 'I love Acme.', company: 'Acme' }, { question: 'Visa?', answer: 'Yes' }]);
+    await storage.saveAnswers([{ question: 'Start date', answer: 'ASAP', company: 'Globex' }]);
+    await storage.deleteAnswer('Visa?');
+    expect(await storage.loadAnswers()).toEqual([
+      { question: 'Why us?', answer: 'I love Acme.', company: 'Acme' },
+      { question: 'Start date', answer: 'ASAP', company: 'Globex' },
+    ]);
+  });
+
+  it('las respuestas guardadas antes de existir la empresa siguen valiendo', async () => {
+    const a = area();
+    a.data.answers = [{ question: 'Visa?', answer: 'Yes' }];
+    expect(await new ChromeStorage(a).loadAnswers()).toEqual([{ question: 'Visa?', answer: 'Yes' }]);
+  });
+
   it('si lo guardado no tiene el formato esperado, empieza de cero', async () => {
     const a = area();
     a.data.answers = [{ question: 1 }];

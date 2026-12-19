@@ -21,6 +21,10 @@ export class StoredKeyLLM implements LLMPort {
     return (await this.llm()).tailorCV(input);
   }
 
+  async draftAnswers(input: Parameters<LLMPort['draftAnswers']>[0]) {
+    return (await this.llm()).draftAnswers(input);
+  }
+
   private async llm(): Promise<LLMPort> {
     const key = await this.keys.loadApiKey();
     if (!key) throw new LLMError('missing-key', 'No hay API key guardada');

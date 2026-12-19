@@ -68,4 +68,65 @@ describe('CliLLM (Claude Code u otra CLI en este ordenador)', () => {
     });
     expect(await failure(setup('basura').llm.extractPosting(page))).toMatchObject({ kind: 'cli-failed' });
   });
+
+  describe('draftAnswers', () => {
+    const questions = [
+      { key: 'name:job_application[answers_attributes][0][text_value]', question: 'Why do you want to join Acme?', maxLength: 500 },
+      { key: 'id:q2', question: '¿Por qué este puesto?' },
+    ];
+    const input = { posting, profile, matches: matchRequirements(posting, profile), questions };
+    const draft = (answers: unknown) => setup({ ok: true, json: { answers } });
+
+    it('manda las preguntas con ids cortos, su maxlength y el schema draft-07; devuelve las respuestas por clave', async () => {
+      const { llm, send } = draft([{ id: 'q1', answer: 'Because of the product.' }, { id: 'q2', answer: 'Por el equipo.' }]);
+      expect(await llm.draftAnswers(input)).toEqual([
+        { key: questions[0]!.key, answer: 'Because of the product.' },
+        { key: 'id:q2', answer: 'Por el equipo.' },
+      ]);
+      const message = send.mock.calls[0]![0] as { system: string; prompt: string; schema: { $schema: string } };
+      expect(message.schema.$schema).toBe('http://json-schema.org/draft-07/schema#');
+      expect(message.prompt).toContain('Why do you want to join Acme?');
+      expect(message.prompt).toContain('"maxLength": 500');
+      expect(message.prompt).toContain('"id": "q1"');
+      expect(message.prompt).not.toContain('answers_attributes');
+      expect(message.system).toMatch(/maxLength/);
+    });
+
+    it('no manda nombre ni contacto', async () => {
+      const { llm, send } = draft([{ id: 'q1', answer: 'x' }]);
+      await llm.draftAnswers(input);
+      const sent = JSON.stringify(send.mock.calls[0]![0]);
+      expect(sent).not.toContain(profile.contact.email);
+      expect(sent).not.toContain(profile.name);
+    });
+
+    it('ignora ids desconocidos, se queda con el primero de un id repetido y pasa a null una respuesta en blanco', async () => {
+      const { llm } = draft([
+        { id: 'q9', answer: 'unknown' },
+        { id: 'q1', answer: 'first' },
+        { id: 'q1', answer: 'second' },
+        { id: 'q2', answer: '   ' },
+      ]);
+      expect(await llm.draftAnswers(input)).toEqual([
+        { key: questions[0]!.key, answer: 'first' },
+        { key: 'id:q2', answer: null },
+      ]);
+    });
+
+    it('devuelve solo las preguntas respondidas: las omitidas no aparecen', async () => {
+      const { llm } = draft([{ id: 'q2', answer: null }]);
+      expect(await llm.draftAnswers(input)).toEqual([{ key: 'id:q2', answer: null }]);
+    });
+
+    it('una respuesta vacía o solo con ids desconocidos es invalid-output', async () => {
+      expect(await failure(draft([]).llm.draftAnswers(input))).toMatchObject({ kind: 'invalid-output' });
+      expect(await failure(draft([{ id: 'zz', answer: 'x' }]).llm.draftAnswers(input))).toMatchObject({ kind: 'invalid-output' });
+    });
+
+    it('sin preguntas no llama a la CLI', async () => {
+      const { llm, send } = draft([]);
+      expect(await llm.draftAnswers({ ...input, questions: [] })).toEqual([]);
+      expect(send).not.toHaveBeenCalled();
+    });
+  });
 });

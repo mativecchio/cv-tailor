@@ -1,9 +1,8 @@
+import { type InventionReason, inventionFinder } from '../invention';
 import type { MasterProfile, RequirementMatch, TailoredCV, TailoredBullet } from '../model';
-import { mentionsTerm } from '../requirement-matcher';
 import { TechNormalizer } from '../tech/normalizer';
 
-/** `unsupported-requirement`: requisito de la oferta, fuera del catálogo, que la fuente no respalda. */
-export type InventionReason = 'invented-tech' | 'unsupported-requirement';
+export type { InventionReason } from '../invention';
 
 export interface RejectedBullet {
   bullet: TailoredBullet;
@@ -42,18 +41,8 @@ export function guardTailoredCV(
   matches: RequirementMatch[],
   normalizer = new TechNormalizer(),
 ): GuardResult {
-  const uncataloguedTerms = matches.filter((m) => !m.known).map((m) => m.postingForm);
-
-  /** Lo primero que `text` menciona y no respaldan ni `evidence` ni extraSkills. */
-  const findInvented = (text: string, evidence: string[]): { reason: InventionReason; detail: string } | undefined => {
-    const allowed = [...evidence, ...profile.extraSkills];
-    const techs = new Set(allowed.flatMap((t) => normalizer.findMentions(t).map((m) => m.canonical)));
-    const tech = normalizer.findMentions(text).find((m) => !techs.has(m.canonical));
-    if (tech) return { reason: 'invented-tech', detail: tech.form };
-
-    const term = uncataloguedTerms.find((t) => mentionsTerm(text, t) && !allowed.some((a) => mentionsTerm(a, t)));
-    return term === undefined ? undefined : { reason: 'unsupported-requirement', detail: term };
-  };
+  /** Lo primero que `text` menciona y no respaldan ni `evidence` ni extraSkills (`src/domain/invention.ts`). */
+  const findInvented = inventionFinder(profile, matches, normalizer);
 
   const sources = new Map<string, { text: string; experienceId: string }>();
   for (const e of profile.experiences)
