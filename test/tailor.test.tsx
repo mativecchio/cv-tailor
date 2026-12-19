@@ -635,6 +635,68 @@ describe('Varios análisis', () => {
     await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
+  it('a page that cannot be read opens no tab and leaves the open analyses as they were', async () => {
+    let unreadable = false;
+    const ctx: Ctx = setup({
+      page: {
+        readCurrentPage: async () => {
+          if (unreadable) throw new PageReadError('no-access', '');
+          return { url: ctx.page.url, title: 't', text: 'x' };
+        },
+      },
+    });
+    await analyse(ctx, offer(1));
+    unreadable = true;
+    await ctx.click('Analizar oferta');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/icono de CV Tailor/);
+    expect(screen.getAllByRole('button', { name: /^Cerrar el análisis/ })).toHaveLength(1);
+    expect((await tab(offer(1))).getAttribute('aria-current')).toBe('true');
+    expect(ctx.extractPosting).toHaveBeenCalledTimes(1);
+  });
+
+  it('a re-analysis of an offer another window closed meanwhile is dropped, not recreated', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    const reading = deferred<JobPosting>();
+    ctx.extractPosting.mockReturnValueOnce(reading.promise);
+    ctx.page.url = offer(1).url;
+    await ctx.click('Analizar oferta');
+    await new ChromeSessionStore('analysis:', SAVED_ANALYSIS_VERSION, ctx.area, 'other').remove(offer(1).url);
+    await act(() => ctx.area.delivered());
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: label(offer(1)) })).toBeNull());
+    await act(async () => reading.resolve(offer(1)));
+    await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    await act(() => ctx.area.delivered());
+    expect(stored(ctx.area)).toEqual({});
+    expect(screen.queryByRole('button', { name: label(offer(1)) })).toBeNull();
+  });
+
+  it('back from Ajustes, only the selected analysis is updated to the new profile', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await analyse(ctx, offer(2));
+    await ctx.click('Ajustes');
+    await ctx.storage.saveProfile({ ...profile, extraSkills: [...profile.extraSkills, 'Kotlin'] });
+    await ctx.click('Volver');
+    const skills = (o: JobPosting) => stored(ctx.area)[`analysis:${o.url}`]!.value.analysis.profile.extraSkills;
+    await vi.waitFor(() => expect(skills(offer(2))).toContain('Kotlin'));
+    expect(skills(offer(1))).not.toContain('Kotlin');
+    expect(ctx.extractPosting).toHaveBeenCalledTimes(2);
+  });
+
+  it('“CV descargado” shows on the analysis it belongs to', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await ctx.click('Generar CV');
+    await field('Titular');
+    await ctx.click('Descargar PDF');
+    await screen.findByText(/CV descargado/);
+    await analyse(ctx, offer(2));
+    expect(screen.queryByText(/CV descargado/)).toBeNull();
+    await ctx.user.click(await tab(offer(1)));
+    await screen.findByText(/CV descargado/);
+  });
+
   it('Fill attaches the CV of the selected analysis', async () => {
     const ctx = setup();
     await analyse(ctx, offer(1));
