@@ -95,11 +95,25 @@ describe('ChromeActiveTab', () => {
     expect(urls).toEqual(['https://a/?currentJobId=1', 'https://a/?currentJobId=2']);
   });
 
-  it('removes its listeners when unsubscribed', async () => {
-    const b = browser({ id: 1, windowId: 1, active: true });
-    const { stop } = await watching(b);
+  it('removes its listeners when unsubscribed, and a lookup still under way reports nothing', async () => {
+    const b = browser({ id: 1, windowId: 1, active: true }, { id: 2, url: 'https://b/', windowId: 1 });
+    const { urls, stop } = await watching(b);
     expect(b.listeners()).toBe(2);
+    b.holdLookups();
+    b.activate(2);
     stop();
     expect(b.listeners()).toBe(0);
+    b.held[0]!();
+    await flush();
+    expect(urls).toEqual([]);
+  });
+
+  it('without a window to follow, reports nothing and does not throw', async () => {
+    const b = browser({ id: 1, url: 'https://a/', windowId: 1, active: true }, { id: 2, url: 'https://b/', windowId: 1 });
+    b.api.windows.getCurrent = () => Promise.reject(new Error('No window'));
+    const { urls } = await watching(b);
+    b.activate(2);
+    await flush();
+    expect(urls).toEqual([]);
   });
 });

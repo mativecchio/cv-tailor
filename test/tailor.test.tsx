@@ -538,6 +538,64 @@ describe('Varios análisis', () => {
     await screen.findByRole('alert');
   });
 
+  it('if a save to storage fails, the edit stays on screen and nothing is shown', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await ctx.click('Generar CV');
+    await field('Titular');
+    ctx.area.set = () => Promise.reject(new Error('quota'));
+    await ctx.user.type(await field('Titular'), ' X');
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await field('Titular')).value).toBe('Senior Mobile Engineer X');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('if removing from storage fails, ✕ still closes the tab and nothing is shown', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await analyse(ctx, offer(2));
+    ctx.area.remove = () => Promise.reject(new Error('x'));
+    await ctx.click(`Cerrar el análisis de ${label(offer(1))}`);
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: label(offer(1)) })).toBeNull());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('closing the panel while a CV is being written saves nothing; reopening shows the analysis as it was', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await vi.waitFor(() => expect(stored(ctx.area)).toHaveProperty([`analysis:${offer(1).url}`]));
+    const writing = deferred<TailoredCV>();
+    ctx.tailorCV.mockReturnValueOnce(writing.promise);
+    await ctx.click('Generar CV');
+    cleanup();
+    writing.resolve(draft);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(stored(ctx.area)[`analysis:${offer(1).url}`]!.value.draft).toBeNull();
+    render(<App deps={ctx.deps} />);
+    await screen.findByRole('button', { name: 'Generar CV' });
+    expect(screen.queryByLabelText('Titular')).toBeNull();
+  });
+
+  it('after ✕ the focus goes to the tab now selected', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await analyse(ctx, offer(2));
+    await ctx.click(`Cerrar el análisis de ${label(offer(2))}`);
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe(label(offer(1))));
+  });
+
+  it('closing a tab clears the cap message', async () => {
+    const offers = Array.from({ length: 10 }, (_, i) => offer(i));
+    const ctx = setup({}, undefined, Object.fromEntries(offers.map((o, i) => [`analysis:${o.url}`, savedRecord(o, i)])));
+    await tab(offers[9]!);
+    ctx.page.url = offer(99).url;
+    await ctx.click('Analizar oferta');
+    await screen.findByRole('alert');
+    await ctx.click(`Cerrar el análisis de ${label(offers[0]!)}`);
+    await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
   it('Fill attaches the CV of the selected analysis', async () => {
     const ctx = setup();
     await analyse(ctx, offer(1));

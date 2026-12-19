@@ -27,12 +27,13 @@ export class ChromeActiveTab implements ActiveTabPort {
   watch(onUrl: (url: string) => void): () => void {
     const { tabs, windows } = this.api();
     let windowId: number | undefined;
+    let stopped = false;
     // Only the latest event counts: a slower lookup of an earlier tab is dropped.
     let latest = 0;
     const report = (lookup: Promise<Tab | undefined>) => {
       const n = ++latest;
       void lookup.then(
-        (tab) => n === latest && tab?.url && onUrl(tab.url),
+        (tab) => !stopped && n === latest && tab?.url && onUrl(tab.url),
         () => {}, // the tab closed meanwhile
       );
     };
@@ -47,12 +48,14 @@ export class ChromeActiveTab implements ActiveTabPort {
     tabs.onUpdated.addListener(onUpdated);
     void windows.getCurrent().then(
       (w) => {
+        if (stopped) return;
         windowId = w.id;
         report(tabs.query({ active: true, currentWindow: true }).then(([tab]) => tab));
       },
       () => {}, // no window: the panel works without following the tabs
     );
     return () => {
+      stopped = true;
       tabs.onActivated.removeListener(onActivated);
       tabs.onUpdated.removeListener(onUpdated);
     };

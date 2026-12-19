@@ -69,6 +69,10 @@ export const reanalyzed = (analysis: Analysis) => (entry: Entry): Entry => ({
   downloaded: null,
 });
 
+/** Changes the CV draft, if the analysis has one. */
+export const withDraft = (change: (draft: Draft) => Draft) => (entry: Entry): Entry =>
+  entry.saved.draft ? { ...entry, saved: { ...entry.saved, draft: change(entry.saved.draft) } } : entry;
+
 /** A change written by another window: `null` when it closed the analysis. */
 export function applyRemote(state: AnalysesState, id: string, saved: SavedAnalysis | null): AnalysesState {
   if (!saved) return id in state.entries ? closeAnalysis(state, id) : state;

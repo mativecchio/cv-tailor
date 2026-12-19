@@ -89,6 +89,22 @@ describe('ChromeSessionStore', () => {
     expect(p1.heard.get('a')).toEqual({ v: 2 });
   });
 
+  it('a failed save does not reveal another panel’s change that an earlier save of this one superseded', async () => {
+    const area = sessionArea();
+    const p1 = panel(area, 'p1');
+    const p2 = panel(area, 'p2');
+    await p2.store.save('a', { v: 2 });
+    await p1.store.save('a', { v: 1 });
+    const set = area.set;
+    area.set = () => Promise.reject(new Error('quota'));
+    await expect(p1.store.save('a', { v: 3 })).rejects.toThrow('quota');
+    area.set = set;
+    await area.delivered();
+    // Storage holds P1's v1, applied after P2's v2: P1 must not take on v2.
+    expect((await p1.store.loadAll()).a).toEqual({ v: 1 });
+    expect(p1.heard.has('a')).toBe(false);
+  });
+
   it('ignores changes of another format and stops reporting once unsubscribed', async () => {
     const area = sessionArea();
     const p1 = panel(area, 'p1');

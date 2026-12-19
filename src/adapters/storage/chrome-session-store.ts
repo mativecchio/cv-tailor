@@ -32,8 +32,8 @@ const asRecord = (raw: unknown): StoredRecord | null =>
  */
 export class ChromeSessionStore<T> implements KeyedSessionStorePort<T> {
   private seq = 0;
-  /** Per id, this panel's latest write whose change event has not arrived yet. */
-  private readonly unconfirmed = new Map<string, number>();
+  /** Per id, this panel's writes whose change event has not arrived yet. */
+  private readonly unconfirmed = new Map<string, Set<number>>();
 
   constructor(
     private readonly prefix: string,
@@ -54,11 +54,11 @@ export class ChromeSessionStore<T> implements KeyedSessionStorePort<T> {
 
   async save(id: string, value: T): Promise<void> {
     const seq = ++this.seq;
-    this.unconfirmed.set(id, seq);
+    this.unconfirmed.set(id, (this.unconfirmed.get(id) ?? new Set()).add(seq));
     const record: StoredRecord = { version: this.version, writer: this.writer, seq, value };
     await this.area.set({ [this.prefix + id]: record }).catch((e: unknown) => {
-      // A failed write sends no event: stop waiting for it.
-      if (this.unconfirmed.get(id) === seq) this.unconfirmed.delete(id);
+      // A failed write sends no event: stop waiting for it, but not for earlier ones still on their way.
+      this.confirm(id, (s) => s === seq);
       throw e;
     });
   }
@@ -75,7 +75,8 @@ export class ChromeSessionStore<T> implements KeyedSessionStorePort<T> {
         const id = key.slice(this.prefix.length);
         const record = asRecord(newValue);
         if (record?.writer === this.writer) {
-          if (record.seq >= (this.unconfirmed.get(id) ?? 0)) this.unconfirmed.delete(id);
+          // Events arrive in write order: this one confirms every earlier write too.
+          this.confirm(id, (s) => s <= record.seq);
           continue;
         }
         if (this.unconfirmed.has(id)) continue;
@@ -89,6 +90,13 @@ export class ChromeSessionStore<T> implements KeyedSessionStorePort<T> {
     };
     this.area.onChanged.addListener(listener);
     return () => this.area.onChanged.removeListener(listener);
+  }
+
+  private confirm(id: string, confirmed: (seq: number) => boolean) {
+    const pending = this.unconfirmed.get(id);
+    if (!pending) return;
+    for (const seq of pending) if (confirmed(seq)) pending.delete(seq);
+    if (pending.size === 0) this.unconfirmed.delete(id);
   }
 
   private valueOf(key: string, raw: unknown): T | undefined {

@@ -17,6 +17,7 @@ import {
   select,
   selectByUrl,
   tabLabel,
+  withDraft,
 } from './analyses';
 import {
   type Busy,
@@ -24,7 +25,6 @@ import {
   CAP_MESSAGE,
   type CvForm,
   describeError,
-  type Draft,
   initialState,
   type TailorDeps,
   toCv,
@@ -105,9 +105,6 @@ export function useTailorViewModel({ tailor, analyses: store, activeTab }: Tailo
     setState((s) => ({ ...s, busy: null, analyses: applyLocal(s.analyses, id, change) }));
   };
 
-  const withDraft = (change: (draft: Draft) => Draft) => (e: Entry): Entry =>
-    e.saved.draft ? { ...e, saved: { ...e.saved, draft: change(e.saved.draft) } } : e;
-
   const editForm = (change: (form: CvForm) => CvForm) => {
     if (!selectedId) return;
     setAnalyses((a) =>
@@ -146,7 +143,8 @@ export function useTailorViewModel({ tailor, analyses: store, activeTab }: Tailo
     close(id: string) {
       if (latest.current.busy) return;
       lastWritten.current.delete(id);
-      setAnalyses((a) => closeAnalysis(a, id));
+      // A panel-level message (the cap, a page that could not be read) no longer applies.
+      setState((s) => ({ ...s, error: null, analyses: closeAnalysis(s.analyses, id) }));
       // If it fails the analysis may come back on the next open: accepted (CVT-14).
       void store.remove(id).catch(() => {});
     },
