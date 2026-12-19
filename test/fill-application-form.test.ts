@@ -35,6 +35,29 @@ describe('FillApplicationForm', () => {
     expect(await apply.propose()).toMatchObject([{ value: 'mati@example.com', source: 'email' }]);
   });
 
+  it('nunca escribe ni recuerda una aceptación legal, aunque la UI la mande', async () => {
+    const fill = vi.fn(async (entries: FillEntry[]) => entries.map((e) => ({ key: e.key, status: 'filled' as const })));
+    const saveAnswers = vi.fn(async () => {});
+    const apply = new FillApplicationForm({
+      form: {
+        scan: async () => [
+          { key: 'id:city', label: 'City', kind: 'text', required: false, currentValue: '' },
+          { key: 'id:privacy', label: '¿Aceptas la política de privacidad?', kind: 'select', required: true, currentValue: '', options: ['Sí', 'No'] },
+        ],
+        fill,
+      },
+      pdf: { render: vi.fn() },
+      answers: { loadAnswers: async () => [], saveAnswers },
+      storage: { loadProfile: async () => profile },
+    });
+    await apply.propose(profile);
+
+    await apply.remember([{ question: 'City', answer: 'Madrid' }, { question: '¿Aceptas la política de privacidad?', answer: 'Sí' }]);
+    expect(saveAnswers).toHaveBeenCalledWith([{ question: 'City', answer: 'Madrid' }]);
+    expect(await apply.fill([{ key: 'id:city', value: 'Madrid' }, { key: 'id:privacy', value: 'Sí' }], null)).toEqual([{ key: 'id:city', status: 'filled' }]);
+    expect(fill).toHaveBeenCalledWith([{ key: 'id:city', value: 'Madrid' }], null);
+  });
+
   it('sin CV no renderiza nada', async () => {
     const render = vi.fn();
     const fill = vi.fn(async () => []);

@@ -110,7 +110,7 @@ host/
 - [x] Ashby: lee la página sin `<form>`, la pregunta desde el `<label>` del campo, los obligatorios por su clase, y los botones Sí/No como un select. Nunca pulsa un botón que pueda enviar un formulario (test). Probado en tres formularios reales.
 - [x] Workable: etiquetas sin el texto de los iconos SVG, con el «*» al principio y sin «(Optional)»; ignora los campos de texto ocultos que rellena la página. Probado en un formulario real.
 - [x] Teamtailor: obligatorios marcados solo para lectores de pantalla; en las casillas con menú propio pulsa la opción visible para que se vea lo marcado. Probado en un formulario real.
-- [x] Aceptaciones legales (casilla suelta, o texto de aceptación, privacidad, términos, arbitraje…): nunca se rellenan, proponen ni recuerdan; salen en «Rellénalos tú». Revisado con un agente independiente: una respuesta guardada aceptaría el acuerdo de otra empresa, y Ashby guarda cada valor al instante.
+- [x] Aceptaciones legales (casilla suelta, o texto de aceptación, privacidad, términos, arbitraje, GDPR, tratamiento de datos…, en inglés, español o alemán, también una firma en un campo de texto): nunca se rellenan, proponen ni recuerdan; salen en «Rellénalos tú». El caso de uso las descarta aunque la UI las mande. Revisado con un agente independiente: una respuesta guardada aceptaría el acuerdo de otra empresa, y Ashby guarda cada valor al instante.
 - [x] Campos sin `id` ni `name` (la ubicación de Ashby): se encuentran por su `data-field-path` y se muestran como desplegable a elegir en la página, con la ubicación del perfil.
 - [ ] Formularios dentro de iframes de otro dominio (`activeTab` solo da acceso a la página principal).
 

@@ -127,6 +127,31 @@ describe('proposeFill con respuestas guardadas', () => {
     expect(proposed([read, notes], fullProfile, saved)).toEqual({ 'id:r': [null, ''], 'id:n': [null, ''] });
   });
 
+  it('reconoce aceptaciones en español, alemán, GDPR y firmas en campos de texto, aunque estén guardadas', () => {
+    const legal = [
+      field('id:es', '¿Aceptas la política de privacidad?', { kind: 'select', options: ['Sí', 'No'] }),
+      field('id:terms', 'He leído y acepto los términos', { kind: 'select', options: ['Sí', 'No'] }),
+      field('id:gdpr', 'GDPR', { kind: 'select', options: ['I accept', 'I do not accept'] }),
+      field('id:de', 'Datenschutz', { kind: 'select', options: ['Ja', 'Nein'] }),
+      field('id:data', 'Talent pool', { kind: 'select', options: ['You may keep my data for future data processing', 'No'] }),
+      field('id:sign', 'Electronic signature: type your full name', { kind: 'text' }),
+      field('id:firma', 'Firma', { kind: 'text' }),
+      field('id:agree', 'Type I AGREE if you accept the terms above', { kind: 'textarea' }),
+    ];
+    const saved = legal.map((f) => ({ question: f.label, answer: f.options?.[0] ?? 'María José García' }));
+    expect(proposed(legal, fullProfile, saved)).toEqual(Object.fromEntries(legal.map((f) => [f.key, [null, '']])));
+  });
+
+  it('las preguntas normales con palabras parecidas no son aceptaciones legales', () => {
+    const normal = [
+      field('id:remote', '¿Aceptarías trabajar en remoto?', { kind: 'select', options: ['Sí', 'No'] }),
+      field('id:hybrid', 'Would you accept a hybrid role?', { kind: 'select', options: ['Yes', 'No'] }),
+      field('id:why', 'Why do you want to join us?', { kind: 'textarea' }),
+    ];
+    const saved = normal.map((f) => ({ question: f.label, answer: f.options?.[0] ?? 'Because.' }));
+    expect(proposed(normal, fullProfile, saved)).toEqual({ 'id:remote': ['saved', 'Sí'], 'id:hybrid': ['saved', 'Yes'], 'id:why': ['saved', 'Because.'] });
+  });
+
   it('una pregunta normal con "authorized" no es una aceptación legal', () => {
     const work = field('id:w', 'Are you authorized to work in the country?', { kind: 'select', options: ['Yes', 'No'] });
     expect(proposed([work], fullProfile, [{ question: work.label, answer: 'Yes' }])).toEqual({ 'id:w': ['saved', 'Yes'] });
