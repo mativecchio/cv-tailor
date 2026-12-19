@@ -1,6 +1,20 @@
 import { cvFileName } from '../../domain/cv/cv-file-name';
 import { joinChoices, splitChoices } from '../../domain/form/model';
-import { type ApplyContext, type ApplyDeps, canRemember, isCustom, isFillable, isLegal, isResume, RESULT_LABEL, type Row } from './model';
+import {
+  type ApplyContext,
+  type ApplyDeps,
+  canRemember,
+  companyWarning,
+  isCustom,
+  isLegal,
+  isRendered,
+  isResume,
+  lengthWarning,
+  noteText,
+  RESULT_LABEL,
+  type Row,
+  rowId,
+} from './model';
 import { useApplyViewModel } from './useApplyViewModel';
 
 type ApplyViewModel = ReturnType<typeof useApplyViewModel>;
@@ -34,11 +48,24 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
 
         {rows && rows.length > 0 && (
           <>
-            {rows
-              .filter((r) => isFillable(r) || isCustom(r) || isResume(r))
-              .map((row) => (
-                <FieldRow key={row.proposal.field.key} row={row} vm={vm} fileName={fileName} result={results?.[row.proposal.field.key]} />
-              ))}
+            <button type="button" disabled={vm.draftBlocker !== null || vm.drafting} onClick={() => void vm.draft()}>
+              Redactar respuestas
+            </button>
+            {vm.draftBlocker && <p className="hint">{vm.draftBlocker}</p>}
+            <AttentionNav vm={vm} />
+            {rows.map(
+              (row, i) =>
+                isRendered(row) && (
+                  <FieldRow
+                    key={row.proposal.field.key}
+                    id={rowId(i)}
+                    row={row}
+                    vm={vm}
+                    fileName={fileName}
+                    result={results?.[row.proposal.field.key]}
+                  />
+                ),
+            )}
             {vm.manual.length > 0 && (
               <>
                 <h3>Rellénalos tú en el formulario</h3>
@@ -56,7 +83,7 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
             <button
               type="button"
               className="primary"
-              disabled={fillCount === 0 && vm.toRemember.length === 0}
+              disabled={vm.drafting || (fillCount === 0 && vm.toRemember.length === 0)}
               onClick={() => void vm.fill()}
             >
               {fillCount > 0 ? `Rellenar ${plural(fillCount, 'campo', 'campos')}` : 'Guardar respuestas'}
@@ -66,6 +93,7 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
       </fieldset>
       <div className="feedback">
         {busy && <p role="status">{busy === 'reading' ? 'Leyendo el formulario…' : 'Rellenando…'}</p>}
+        {vm.drafting && <p role="status">Redactando respuestas. Puede tardar un minuto…</p>}
         {savedCount !== null && savedCount > 0 && (
           <p role="status">{plural(savedCount, 'respuesta guardada', 'respuestas guardadas')} para otras ofertas.</p>
         )}
@@ -76,8 +104,46 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
   );
 }
 
-function FieldRow({ row, vm, fileName, result }: { row: Row; vm: ApplyViewModel; fileName: string; result: string | undefined }) {
+/** «Necesita atención»: enlaces a la fila; el navegador la desplaza por el fragmento, sin refs. */
+function AttentionNav({ vm }: { vm: ApplyViewModel }) {
+  const rows = vm.state.rows ?? [];
+  if (vm.attention.length === 0) return null;
+  const link = (key: string | null, text: string, label: string) => {
+    if (key === null) return null;
+    const index = rows.findIndex((r) => r.proposal.field.key === key);
+    return (
+      <a href={`#${rowId(index)}`} aria-label={label} onClick={() => vm.focus(key)}>
+        {text}
+      </a>
+    );
+  };
+  return (
+    <nav className="row" aria-label="Necesita atención">
+      <span>Necesita atención ({vm.attention.length})</span>
+      {link(vm.previousKey, 'Anterior', 'Campo anterior que necesita atención')}
+      {link(vm.nextKey, 'Siguiente', 'Siguiente campo que necesita atención')}
+    </nav>
+  );
+}
+
+function FieldRow({
+  id,
+  row,
+  vm,
+  fileName,
+  result,
+}: {
+  id: string;
+  row: Row;
+  vm: ApplyViewModel;
+  fileName: string;
+  result: string | undefined;
+}) {
   const { key, label, required, kind, options, currentValue } = row.proposal.field;
+  const current = vm.state.focusKey === key;
+  const note = noteText(row);
+  const tooLong = lengthWarning(row);
+  const otherCompany = companyWarning(row, vm.company);
   const disabled = isResume(row) && !vm.canAttach;
   const manual = isCustom(row) && !vm.state.customMode;
   const title = (
@@ -88,7 +154,8 @@ function FieldRow({ row, vm, fileName, result }: { row: Row; vm: ApplyViewModel;
   );
 
   return (
-    <div role="group" aria-label={label} className="fill-row">
+    <div role="group" id={id} aria-label={label} aria-current={current || undefined} className="fill-row">
+      {current && <p className="hint">Revisando este campo</p>}
       {manual ? (
         <p className="check">{title}</p>
       ) : (
@@ -163,6 +230,9 @@ function FieldRow({ row, vm, fileName, result }: { row: Row; vm: ApplyViewModel;
           <span>Recordar para otras ofertas</span>
         </label>
       )}
+      {note && <p className={row.note?.kind === 'rejected' ? 'warning' : 'hint'}>{note}</p>}
+      {tooLong && <p className="warning">{tooLong}</p>}
+      {otherCompany && <p className="warning">{otherCompany}</p>}
       {currentValue && !isResume(row) && <p className="hint">En la página ya pone: {splitChoices(currentValue).join(', ')}</p>}
       {result && <p className={result === 'filled' ? 'hint' : 'warning'}>{RESULT_LABEL[result as keyof typeof RESULT_LABEL]}</p>}
     </div>

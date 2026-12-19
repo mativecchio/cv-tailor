@@ -9,6 +9,7 @@ import { ChromeSessionStore } from '../../adapters/storage/chrome-session-store'
 import { ChromeStorage } from '../../adapters/storage/chrome-storage';
 import { parseProfileJson } from '../../adapters/storage/profile-schema';
 import type { PdfRendererPort } from '../../application/ports';
+import { DraftOpenAnswers } from '../../application/draft-open-answers';
 import { FillApplicationForm } from '../../application/fill-application-form';
 import { TailorCvForPosting } from '../../application/tailor-cv-for-posting';
 import { SAVED_WORK_VERSION, type SavedWork } from '../tailor/model';
@@ -29,13 +30,15 @@ const pdf: PdfRendererPort = {
   },
 };
 
+const llm = new SelectedLLM(storage, { cli: new CliLLM(), api: new StoredKeyLLM(storage) });
+
 /** Único punto de la UI que conoce los adapters. */
 export const dependencies = {
   storage,
   parseProfileJson,
   tailor: new TailorCvForPosting({
     page: new DomPageReader(),
-    llm: new SelectedLLM(storage, { cli: new CliLLM(), api: new StoredKeyLLM(storage) }),
+    llm,
     pdf,
     storage,
     downloads: new BrowserDownloader(),
@@ -47,6 +50,7 @@ export const dependencies = {
     storage,
     ...(debuggerMode && { custom: new DebuggerChooser(), debuggerMode }),
   }),
+  drafts: new DraftOpenAnswers({ llm }),
   ...(debuggerMode && { debuggerMode }),
   session: new ChromeSessionStore<SavedWork>('work', SAVED_WORK_VERSION),
 };
