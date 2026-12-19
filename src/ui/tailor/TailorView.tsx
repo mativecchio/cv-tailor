@@ -24,7 +24,8 @@ export function TailorView({ vm, onOpenSettings }: { vm: TailorViewModel; onOpen
           key={vm.refocus?.id === null ? `refocus-${vm.refocus.n}` : 'analyze'}
           type="button"
           className={analysis ? undefined : 'primary'}
-          autoFocus={vm.refocus?.id === null}
+          autoFocus={vm.refocus?.id === null && !vm.refocus.used}
+          onFocus={vm.refocus?.id === null && !vm.refocus.used ? vm.focused : undefined}
           onClick={() => void vm.analyze()}
         >
           Analizar oferta

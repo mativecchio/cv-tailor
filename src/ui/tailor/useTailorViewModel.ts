@@ -42,9 +42,10 @@ export function useTailorViewModel({ tailor, analyses: store, activeTab }: Tailo
   const lastWritten = useRef(new Map<string, SavedAnalysis>());
   /**
    * Where the focus goes after ✕ removed the focused button: the tab selected by that close, or
-   * «Analizar oferta» when none is left. `n` remounts the target so `autoFocus` applies again.
+   * «Analizar oferta» when none is left. `n` remounts the target so `autoFocus` applies again;
+   * once it has the focus the request is `used`, so a later remount (back from Ajustes) does not take it.
    */
-  const [refocus, setRefocus] = useState<{ id: string | null; n: number } | null>(null);
+  const [refocus, setRefocus] = useState<{ id: string | null; n: number; used: boolean } | null>(null);
   /** The active tab's URL can arrive before the saved analyses do. */
   const activeUrl = useRef<string | undefined>(undefined);
 
@@ -131,6 +132,8 @@ export function useTailorViewModel({ tailor, analyses: store, activeTab }: Tailo
     state,
     selectedId,
     refocus,
+    /** The element `refocus` named took the focus. */
+    focused: () => setRefocus((r) => r && { ...r, used: true }),
     /** The selected analysis; its error shows after the panel's own. */
     current: {
       analysis,
@@ -150,7 +153,7 @@ export function useTailorViewModel({ tailor, analyses: store, activeTab }: Tailo
       if (latest.current.busy) return;
       lastWritten.current.delete(id);
       const next = closeAnalysis(latest.current.analyses, id).selected;
-      setRefocus((r) => ({ id: next, n: (r?.n ?? 0) + 1 }));
+      setRefocus((r) => ({ id: next, n: (r?.n ?? 0) + 1, used: false }));
       // A panel-level message (the cap, a page that could not be read) no longer applies.
       setState((s) => ({ ...s, error: null, analyses: closeAnalysis(s.analyses, id) }));
       // If it fails the analysis may come back on the next open: accepted (CVT-14).

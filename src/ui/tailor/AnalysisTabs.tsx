@@ -17,7 +17,8 @@ export function AnalysisTabs({ vm }: { vm: TailorViewModel }) {
               key={refocus?.id === id ? `refocus-${refocus.n}` : 'tab'}
               type="button"
               aria-current={selected ? 'true' : undefined}
-              autoFocus={refocus?.id === id}
+              autoFocus={refocus?.id === id && !refocus.used}
+              onFocus={refocus?.id === id && !refocus.used ? vm.focused : undefined}
               onClick={() => vm.select(id)}
             >
               {label}

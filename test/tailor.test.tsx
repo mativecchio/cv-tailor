@@ -587,6 +587,18 @@ describe('Varios análisis', () => {
     await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('Analizar oferta'));
   });
 
+  it('after ✕, coming back from Ajustes does not move the focus to that tab again', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await analyse(ctx, offer(2));
+    await ctx.click(`Cerrar el análisis de ${label(offer(2))}`);
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe(label(offer(1))));
+    await ctx.click('Ajustes');
+    await ctx.click('Volver');
+    await tab(offer(1));
+    expect(document.activeElement?.textContent).toBe('Ajustes');
+  });
+
   it('after ✕, a tab opened later does not take the focus', async () => {
     const ctx = setup();
     await analyse(ctx, offer(1));
