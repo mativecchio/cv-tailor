@@ -107,6 +107,22 @@ The scan accepts any control without id or name inside `[data-field-path]` (text
 
 `scripts/install-host.mjs:74` writes the PATH `npm run` had, which puts the repo's `node_modules/.bin` (and parent dirs) and npm's node-gyp-bin ahead of the system, so Claude Code and its subprocesses resolve binaries from the repo's dependencies. `JSON.stringify` inside sh double quotes also leaves `$` and backticks unescaped. Drop the node_modules/npm entries and quote with single quotes.
 
+### CVT-2 — Jump to a field on the page from the apply panel
+
+**Status:** ready · **Horizon:** later · **Lane:** product
+**Depends on:** QUICK-20261219-open-question-answers, CVT-9, CVT-10, CVT-12 · **Needs you:** —
+**Area:** form · **Opened:** 2026-12-19
+
+The panel gets a "Needs attention" counter with next/previous in QUICK-20261219-open-question-answers, but only inside the panel. Clicking a row should scroll the form to that field and highlight it, so drafts, empty required fields and values the page rejected can be checked where they live. Needs a new `FormPort` operation and code in `src/adapters/form/in-page.ts` (self-contained functions). Do it after the in-page fixes.
+
+### CVT-3 — Regenerate a single drafted answer
+
+**Status:** ready · **Horizon:** later · **Lane:** product
+**Depends on:** QUICK-20261219-open-question-answers · **Needs you:** —
+**Area:** form · **Opened:** 2026-12-19
+
+QUICK-20261219-open-question-answers drafts every open question in one call. A per-row "Regenerate" would redraft one answer without touching the others. It brings a second late-answer case: a result for one row arriving while another is being edited. Same guard and same rules: start unselected, never overwrite a row the user edited.
+
 ## Done
 
 | Item | Closed | Commit |
