@@ -406,3 +406,34 @@ it('scanFormInPage lee el maxlength de un campo de texto, si lo hay', () => {
   });
   expect(scanFormInPage().find((f) => f.key === 'id:notes')).not.toHaveProperty('maxLength');
 });
+
+// Estructura copiada de un formulario real de Tecnoempleo (enviar.php, recortado).
+const TECNOEMPLEO = `<form name="enviar">
+  <h3>02. Preguntas valorativas <span>(Obligatorio)</span></h3>
+  <b class="fs--17">1 - Do you have at least 7 years of professional software development experience, excluding internships?</b><br>
+  <label class="form-radio"><input type="radio" name="respuestas692129" value="1"><i></i> Yes</label><br>
+  <label class="form-radio"><input type="radio" name="respuestas692129" value="2"><i></i> No</label><br><br>
+  <b class="fs--17">2 - Do you have experience with React Native?</b><br>
+  <label class="form-radio"><input type="radio" name="respuestas692130" value="1"><i></i> Yes</label><br>
+  <label class="form-radio"><input type="radio" name="respuestas692130" value="2" checked><i></i> No</label><br><br>
+  <label class="form-radio"><input type="radio" name="sin_pregunta" value="1"><i></i> Yes</label><br>
+  <label class="form-radio"><input type="radio" name="sin_pregunta" value="2"><i></i> No</label><br><br>
+  <h3>03. Carta de presentación</h3>
+  <textarea id="comentarios" name="comentarios" maxlength="4000" placeholder="Carta de presentación"></textarea>
+  <div id="guardar_carta"><label><input type="checkbox" name="check_plant" value="1"><i></i> Guardar como nueva - Título</label>
+  <input type="text" name="plantilla_titulo" maxlength="100"></div>
+</form>`;
+
+it('scanFormInPage entiende Tecnoempleo: la pregunta antes de los radios, el label de al lado y «(Obligatorio)» en el título', () => {
+  document.body.innerHTML = TECNOEMPLEO;
+  expect(scanFormInPage().map(({ key, label, required, currentValue }) => ({ key, label, required, currentValue }))).toEqual([
+    { key: 'name:respuestas692129', label: 'Do you have at least 7 years of professional software development experience, excluding internships?', required: true, currentValue: '' },
+    { key: 'name:respuestas692130', label: 'Do you have experience with React Native?', required: true, currentValue: 'No' },
+    // Sin texto antes: no toma la pregunta del grupo anterior
+    { key: 'name:sin_pregunta', label: 'Yes', required: true, currentValue: '' },
+    { key: 'id:comentarios', label: 'Carta de presentación', required: false, currentValue: '' },
+    { key: 'name:check_plant', label: 'Guardar como nueva - Título', required: false, currentValue: '' },
+    { key: 'name:plantilla_titulo', label: 'Guardar como nueva - Título', required: false, currentValue: '' },
+  ]);
+  expect(scanFormInPage()[0]!.options).toEqual(['Yes', 'No']);
+});
