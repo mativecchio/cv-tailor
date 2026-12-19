@@ -5,7 +5,7 @@ import { StructuredLLM, type StructuredRequest } from './structured-llm';
 /** Nombre del conector instalado con `npm run install-host` (native messaging de Chrome). */
 export const CLI_HOST = 'com.cv_tailor.cli';
 
-/** Lo que se envía al conector. Él decide qué CLI ejecuta: la extensión no puede elegir el comando. */
+/** Lo que se envía al conector. El comando lo fija su config.json: la extensión no puede elegirlo. */
 export interface CliRequest {
   type: 'complete';
   system: string;
@@ -22,7 +22,7 @@ const replySchema = z.union([
 const sendToHost = (message: CliRequest): Promise<unknown> => chrome.runtime.sendNativeMessage(CLI_HOST, message);
 
 /**
- * LLMPort que usa una CLI de este ordenador (Claude Code, Copilot CLI…) a través del conector.
+ * LLMPort que usa Claude Code en este ordenador a través del conector.
  * Gasta del plan de esa herramienta, no de una API key. La respuesta se valida igual que la de la API.
  */
 export class CliLLM extends StructuredLLM {

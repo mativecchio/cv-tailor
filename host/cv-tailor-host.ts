@@ -12,16 +12,16 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export type Tool = 'claude' | 'copilot' | 'gemini' | 'codex' | 'custom';
+/**
+ * Solo Claude Code: es la única CLI que se ha comprobado que corre sin herramientas, MCP, hooks
+ * ni CLAUDE.md. Otra CLI puede volver cuando tenga sus opciones verificadas y su test.
+ */
+export type Tool = 'claude';
 
 export interface HostConfig {
   tool: Tool;
   /** Ruta absoluta de la CLI: Chrome arranca el conector casi sin PATH. */
   command: string;
-  /** Solo `custom`: argumentos antes del prompt. */
-  args?: string[];
-  /** Solo `custom`: el prompt va por stdin o como último argumento. */
-  promptVia?: 'stdin' | 'arg';
   timeoutMs?: number;
 }
 
@@ -52,44 +52,30 @@ export function decode(frame: Buffer): unknown {
   return JSON.parse(frame.subarray(4, 4 + length).toString('utf8'));
 }
 
-/** Para CLI sin structured output: todo en un texto y la respuesta solo en JSON. */
-const combined = ({ system, prompt, schema }: CompleteRequest) =>
-  `${system}\n\n${prompt}\n\nResponde SOLO con un objeto JSON que cumpla este JSON Schema, sin texto alrededor:\n${JSON.stringify(schema)}`;
-
-/** Cómo se llama a cada CLI. Solo `claude` está probada; las demás siguen su documentación. */
-export function invocation(config: HostConfig, request: CompleteRequest): { args: string[]; stdin: string | null } {
-  switch (config.tool) {
-    case 'claude':
-      return {
-        args: [
-          '-p',
-          '--output-format',
-          'json',
-          '--json-schema',
-          JSON.stringify(request.schema),
-          '--system-prompt',
-          request.system,
-          // Sin herramientas, MCP, hooks ni sesiones guardadas: solo responder.
-          '--tools',
-          '',
-          '--strict-mcp-config',
-          '--no-session-persistence',
-          '--settings',
-          JSON.stringify({ disableAllHooks: true }),
-        ],
-        stdin: request.prompt,
-      };
-    case 'copilot':
-      return { args: ['-p', combined(request)], stdin: null };
-    case 'gemini':
-      return { args: ['-p', combined(request)], stdin: null };
-    case 'codex':
-      return { args: ['exec', '--skip-git-repo-check', combined(request)], stdin: null };
-    case 'custom':
-      return config.promptVia === 'arg'
-        ? { args: [...(config.args ?? []), combined(request)], stdin: null }
-        : { args: config.args ?? [], stdin: combined(request) };
-  }
+/** Cómo se llama a Claude Code. El prompt (con el texto de la oferta) va por stdin, nunca como argumento. */
+export function invocation(request: CompleteRequest): { args: string[]; stdin: string } {
+  return {
+    args: [
+      '-p',
+      '--output-format',
+      'json',
+      '--json-schema',
+      JSON.stringify(request.schema),
+      '--system-prompt',
+      request.system,
+      // Sin herramientas, MCP, hooks ni sesiones guardadas: solo responder.
+      '--tools',
+      '',
+      '--strict-mcp-config',
+      '--no-session-persistence',
+      '--settings',
+      JSON.stringify({ disableAllHooks: true }),
+      // Sin settings de usuario, proyecto ni local: no carga ~/.claude/CLAUDE.md ni plugins
+      '--setting-sources',
+      '',
+    ],
+    stdin: request.prompt,
+  };
 }
 
 /** Primer objeto JSON del texto, aunque venga en un bloque ```json o con texto alrededor. */
@@ -101,8 +87,7 @@ export function extractJson(text: string): unknown {
   return JSON.parse(fenced.slice(start, end + 1));
 }
 
-function parseOutput(tool: Tool, stdout: string): Reply {
-  if (tool !== 'claude') return { ok: true, json: extractJson(stdout) };
+function parseOutput(stdout: string): Reply {
   const result = JSON.parse(stdout) as { is_error?: boolean; result?: string; structured_output?: unknown };
   if (result.is_error) return { ok: false, error: { kind: 'failed', message: result.result ?? 'Claude Code devolvió un error' } };
   return { ok: true, json: result.structured_output ?? extractJson(result.result ?? '') };
@@ -122,11 +107,15 @@ const isRequest = (m: unknown): m is CompleteRequest => {
   );
 };
 
+const unsupported = (tool: string) =>
+  `«${tool}» no está soportado por ahora: el conector solo ejecuta Claude Code. Pon "tool": "claude" en ~/.config/cv-tailor/config.json o vuelve a ejecutar «npm run install-host».`;
+
 const tail = (text: string) => text.trim().slice(-400) || 'sin detalles';
 
 export async function handle(message: unknown, config: HostConfig): Promise<Reply> {
   if (!isRequest(message)) return { ok: false, error: { kind: 'failed', message: 'Petición no válida' } };
-  const { args, stdin } = invocation(config, message);
+  if ((config.tool as string) !== 'claude') return { ok: false, error: { kind: 'failed', message: unsupported(config.tool) } };
+  const { args, stdin } = invocation(message);
   // Carpeta vacía y temporal: la CLI no ve los archivos de ningún proyecto.
   const cwd = mkdtempSync(join(tmpdir(), 'cv-tailor-'));
   try {
@@ -152,7 +141,7 @@ export async function handle(message: unknown, config: HostConfig): Promise<Repl
         clearTimeout(timer);
         // Claude Code explica sus errores en el JSON, aunque salga con código ≠ 0
         try {
-          const reply = parseOutput(config.tool, stdout);
+          const reply = parseOutput(stdout);
           if (code === 0 || !reply.ok) return resolve(reply);
         } catch {
           if (code === 0) return resolve({ ok: false, error: { kind: 'failed', message: `Respuesta sin JSON: ${tail(stdout)}` } });
@@ -160,7 +149,7 @@ export async function handle(message: unknown, config: HostConfig): Promise<Repl
         resolve({ ok: false, error: { kind: 'failed', message: tail(stderr || stdout) } });
       });
       child.stdin.on('error', () => {}); // la CLI puede cerrar stdin sin leerlo
-      child.stdin.end(stdin ?? '');
+      child.stdin.end(stdin);
     });
   } finally {
     rmSync(cwd, { recursive: true, force: true });

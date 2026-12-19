@@ -30,11 +30,10 @@ Para adaptar el CV con tu suscripción de Claude Code, sin API key, instala una 
 
 ```bash
 npm run install-host                    # Claude Code (debe tener la sesión iniciada)
-npm run install-host -- --tool copilot  # o gemini, codex: sin probar
 npm run install-host -- --uninstall
 ```
 
-Escribe `~/.config/cv-tailor/` y el manifiesto del conector en la carpeta de Chrome. La CLI que se usa está en `~/.config/cv-tailor/config.json`; la extensión no puede cambiarla.
+Escribe `~/.config/cv-tailor/` y el manifiesto del conector en la carpeta de Chrome. La ruta de Claude Code está en `~/.config/cv-tailor/config.json`; la extensión no puede cambiarla. Claude Code corre sin herramientas, MCP, hooks ni tu `~/.claude/CLAUDE.md`, y en una carpeta temporal vacía.
 
 ## Primer uso
 
@@ -92,7 +91,7 @@ El perfil de Chrome, las descargas y las capturas van a un directorio temporal n
 - Al cerrar Chrome o recargar la extensión se pierde el CV que no se haya descargado.
 - Formularios: los desplegables propios de Greenhouse se eligen a mano salvo con la versión debugger. En Lever, «Current location» y en Ashby «Location» hay que elegirlas de sus sugerencias. Las aceptaciones legales las marcas tú siempre. Probado en Greenhouse, Lever, Ashby, Workable y Teamtailor; Ashby guarda cada respuesta en su servidor en cuanto cambia, y Teamtailor sube el CV en cuanto se adjunta, antes de enviar. Si el formulario se abre con un botón («Apply»), púlsalo antes de leerlo.
 - Formularios: el adjunto del CV en Greenhouse no se ha comprobado con la subida real; el panel lo marca como «compruébalo en la página».
-- Motor CLI: solo probado con Claude Code. Copilot CLI, Gemini CLI y Codex siguen su documentación, sin probar. Gasta del plan de esa herramienta.
+- Motor CLI: solo Claude Code, por ahora. Otras CLI (Copilot, Gemini, Codex) no se admiten hasta comprobar que corren igual de aisladas. Gasta de tu plan de Claude Code.
 - Las skills escritas a mano no pasan por el guard.
 - El guard no detecta cifras infladas ni tecnologías que no estén ni en el catálogo ni en la oferta.
 - No lee ofertas ni formularios dentro de iframes de otro dominio (habitual cuando una empresa incrusta Greenhouse en su web).
