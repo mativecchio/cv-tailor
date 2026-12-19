@@ -9,57 +9,98 @@ import type { FillEntry, FillResult, FormField } from '../../domain/form/model';
 export function scanFormInPage(): FormField[] {
   const CONTROLS = 'input, textarea, select, [role="combobox"]';
   const SKIP_TYPES = ['hidden', 'search', 'submit', 'button', 'reset', 'image', 'password'];
+  /** Texto sin los iconos: Workable mete "SVGs not supported by this browser." en cada <svg>. */
+  const text = (node: Element | null | undefined) => {
+    if (!node) return '';
+    const copy = node.cloneNode(true) as Element;
+    copy.querySelectorAll('svg').forEach((svg) => svg.remove());
+    // Teamtailor: "*" visible y "Required" solo para lectores de pantalla. Queda el "*".
+    copy.querySelectorAll('.sr-only, .visually-hidden').forEach((e) => /^\s*required\.?\s*$/i.test(e.textContent ?? '') && e.remove());
+    return copy.textContent ?? '';
+  };
+  // Un botón ("Choose file") no es parte de la etiqueta
   const textOf = (ids: string | null) =>
-    (ids ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+    (ids ?? '').split(/\s+/).map((id) => document.getElementById(id)).filter((e) => e?.getAttribute('role') !== 'button').map(text).join(' ');
   const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
   const optionText = (o: HTMLOptionElement) => clean(o.textContent ?? '');
-  const radioText = (r: HTMLInputElement) => clean(r.labels?.[0]?.textContent ?? r.value);
+  const choiceText = (r: HTMLInputElement) => clean(r.labels?.[0] ? text(r.labels[0]) : r.value);
 
   const usable = (el: Element): el is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement => {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return false;
     if (el instanceof HTMLInputElement && SKIP_TYPES.includes(el.type)) return false;
     if (el.disabled || el.name.startsWith('g-recaptcha')) return false;
-    return Boolean(el.id || el.name);
+    // Campos de texto ocultos que rellena la propia página (Workable: city, postcode…).
+    // Los botones de opción con aria-hidden sí cuentan: se dibujan con otro elemento encima.
+    const choice = el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox');
+    if (!choice && el.getAttribute('aria-hidden') === 'true') return false;
+    // Ashby deja algún campo sin id ni name: se encuentra por su contenedor
+    return Boolean(el.id || el.name || el.closest('[data-field-path]'));
+  };
+  const isBox = (el: Element): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'checkbox';
+  /** Botones Sí/No con una casilla oculta debajo (Ashby). */
+  const toggles = (el: Element) =>
+    isBox(el) ? [...(el.parentElement?.querySelectorAll<HTMLButtonElement>(':scope > button[aria-pressed]') ?? [])] : [];
+  /** Casillas de la misma pregunta: mismo name (Lever) o mismo fieldset (Ashby, cada una con su name). */
+  const boxGroup = (el: HTMLInputElement, root: ParentNode) => {
+    const byName = el.name ? [...root.querySelectorAll('input[type="checkbox"]')].filter((c) => isBox(c) && c.name === el.name) : [];
+    if (byName.length > 1) return byName as HTMLInputElement[];
+    const set = el.closest('fieldset');
+    const inSet = set ? [...set.querySelectorAll('input[type="checkbox"]')].filter(isBox) : [];
+    return inSet.length > 1 ? inSet : [el];
   };
 
+  // Ashby no usa <form>: entonces vale la página entera.
   const forms = [...document.querySelectorAll('form')];
-  const count = (f: HTMLFormElement) => [...f.querySelectorAll(CONTROLS)].filter(usable).length;
-  const form = forms.sort((a, b) => count(b) - count(a)).find((f) => count(f) > 0);
+  const count = (f: ParentNode) => [...f.querySelectorAll(CONTROLS)].filter(usable).length;
+  const form: ParentNode | undefined = forms.sort((a, b) => count(b) - count(a)).find((f) => count(f) > 0) ?? (count(document.body) > 0 ? document.body : undefined);
   if (!form) return [];
 
   const fields: FormField[] = [];
-  const seen = new Set<string>();
+  const seen = new Set<Element>();
   for (const el of form.querySelectorAll(CONTROLS)) {
-    if (!usable(el)) continue;
+    if (!usable(el) || seen.has(el)) continue;
     const isRadio = el instanceof HTMLInputElement && el.type === 'radio';
-    const isCheckbox = el instanceof HTMLInputElement && el.type === 'checkbox';
-    // Los botones de opción y las casillas de una pregunta comparten name: son un solo campo
-    const grouped = (isRadio || isCheckbox) && el.name !== '';
-    const key = grouped ? `name:${el.name}` : el.id ? `id:${el.id}` : `name:${el.name}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-
-    const isInput = el instanceof HTMLInputElement;
-    const isFile = isInput && el.type === 'file';
-    const isSelect = el instanceof HTMLSelectElement || isRadio;
-    const isCustom = !isSelect && (el.getAttribute('role') === 'combobox' || isCheckbox);
-    const isChoice = isSelect || isCustom;
+    const yesNo = toggles(el);
+    const boxes = isBox(el) && yesNo.length === 0 ? boxGroup(el, form) : [];
     const radios = isRadio
       ? [...form.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter((r) => r.name === el.name)
       : [];
+    [el, ...radios, ...boxes].forEach((e) => seen.add(e));
+    // Los botones de opción y las casillas de una pregunta son un solo campo
+    const grouped = (isRadio && el.name !== '') || boxes.length > 1 || yesNo.length > 0;
+    const sharedName = el.name !== '' && (isRadio || yesNo.length > 0 || (boxes.length > 1 && boxes.every((b) => b.name === el.name)));
+    const key = sharedName
+      ? `name:${el.name}`
+      : el.id
+        ? `id:${el.id}`
+        : el.name
+          ? `name:${el.name}`
+          : `field:${el.closest('[data-field-path]')?.getAttribute('data-field-path')}`;
 
-    // Texto de la pregunta que contiene al campo: <legend>, grupo ARIA o, en Lever, .application-label
+    const isInput = el instanceof HTMLInputElement;
+    const isFile = isInput && el.type === 'file';
+    const isSelect = el instanceof HTMLSelectElement || isRadio || yesNo.length > 0;
+    const isMulti = boxes.length > 0;
+    const isCustom = !isSelect && !isMulti && el.getAttribute('role') === 'combobox';
+    const isChoice = isSelect || isMulti || isCustom;
+
+    // Elemento con el texto de la pregunta: <legend>, grupo ARIA, el <label> del fieldset o del
+    // contenedor del campo (Ashby) o, en Lever, .application-label
+    const questionEl = (): Element | null =>
+      el.closest('fieldset')?.querySelector(':scope > legend, :scope > label') ??
+      el.closest('[data-field-path]')?.querySelector(':scope > label') ??
+      el.closest('.application-question')?.querySelector('.application-label') ??
+      null;
     const question = () =>
-      el.closest('fieldset')?.querySelector('legend')?.textContent ||
+      text(questionEl()) ||
       textOf(el.closest('[role="group"][aria-labelledby], [role="radiogroup"][aria-labelledby]')?.getAttribute('aria-labelledby') ?? null) ||
-      el.closest('.application-question')?.querySelector('.application-label')?.textContent ||
       '';
     // En los adjuntos el <label> suele decir "Attach", y en los botones de opción cada
     // <label> es una respuesta: ahí manda la pregunta.
     const own = () =>
-      el.labels?.[0]?.textContent || textOf(el.getAttribute('aria-labelledby')) || el.getAttribute('aria-label') || '';
+      text(el.labels?.[0]) || textOf(el.getAttribute('aria-labelledby')) || el.getAttribute('aria-label') || '';
     // Lever mete dentro del <label> el campo y sus mensajes ocultos: su .application-label es más fiable
-    const lever = el.closest('.application-question')?.querySelector('.application-label')?.textContent;
+    const lever = text(el.closest('.application-question')?.querySelector('.application-label'));
     const raw = clean(
       lever ||
         (isFile || grouped ? question() || own() : own() || question()) ||
@@ -67,23 +108,40 @@ export function scanFormInPage(): FormField[] {
         el.name ||
         el.id,
     );
-    const REQUIRED_MARK = /\s*[*✱]\s*$/;
+    // Al final (Greenhouse, Lever) o al principio (Workable)
+    const REQUIRED_MARK = /^\s*[*✱]\s*|\s*[*✱]\s*$/;
+    const OPTIONAL_MARK = /^\s*\((optional|opcional)\)\s*|\s*\((optional|opcional)\)\s*$/i;
+    // Ashby marca los obligatorios con una clase en la etiqueta de la pregunta
+    const requiredClass = grouped && /(^|[\s_-])required/i.test(questionEl()?.className ?? '');
+    // Teamtailor lo dice solo a los lectores de pantalla
+    const requiredHidden = [el.labels?.[0], questionEl()].some((n) =>
+      [...(n?.querySelectorAll('.sr-only, .visually-hidden') ?? [])].some((e) => /^\s*required\.?\s*$/i.test(e.textContent ?? '')),
+    );
     const field: FormField = {
       key,
-      label: raw.replace(REQUIRED_MARK, ''),
-      kind: isFile ? 'file' : isSelect ? 'select' : isCustom ? 'custom' : el instanceof HTMLTextAreaElement ? 'textarea' : 'text',
-      required: el.required || el.getAttribute('aria-required') === 'true' || REQUIRED_MARK.test(raw),
-      currentValue: isFile
-        ? ''
-        : el instanceof HTMLSelectElement
-          ? el.value === '' ? '' : optionText(el.selectedOptions[0]!)
-          : isRadio
-            ? ''
-            : el.value,
+      label: raw.replace(OPTIONAL_MARK, '').replace(REQUIRED_MARK, '').replace(OPTIONAL_MARK, ''),
+      kind: isFile ? 'file' : isSelect ? 'select' : isMulti ? 'multi' : isCustom ? 'custom' : el instanceof HTMLTextAreaElement ? 'textarea' : 'text',
+      required: el.required || el.getAttribute('aria-required') === 'true' || REQUIRED_MARK.test(raw) || requiredClass || requiredHidden,
+      currentValue: isFile || isChoice ? '' : el.value,
     };
-    if (isRadio) field.currentValue = radios.some((r) => r.checked) ? radioText(radios.find((r) => r.checked)!) : '';
-    if (el instanceof HTMLSelectElement) field.options = [...el.options].filter((o) => o.value !== '').map(optionText);
-    if (isRadio) field.options = radios.map(radioText);
+    if (el instanceof HTMLSelectElement) {
+      field.currentValue = el.value === '' ? '' : optionText(el.selectedOptions[0]!);
+      field.options = [...el.options].filter((o) => o.value !== '').map(optionText);
+    }
+    if (isRadio) {
+      field.currentValue = radios.some((r) => r.checked) ? choiceText(radios.find((r) => r.checked)!) : '';
+      field.options = radios.map(choiceText);
+    }
+    if (yesNo.length > 0) {
+      field.currentValue = clean(yesNo.find((b) => b.getAttribute('aria-pressed') === 'true')?.textContent ?? '');
+      field.options = yesNo.map((b) => clean(b.textContent ?? ''));
+    }
+    if (isMulti) {
+      // Una opción por línea, como en las respuestas
+      field.currentValue = boxes.filter((b) => b.checked).map(choiceText).join('\n');
+      // Hay ATS con la misma opción dos veces (Teamtailor): en el panel sale una
+      field.options = [...new Set(boxes.map(choiceText))];
+    }
     const autocomplete = el.getAttribute('autocomplete');
     if (autocomplete && autocomplete !== 'off' && !isChoice) field.autocomplete = autocomplete;
     if (isInput && !isFile && !isChoice) field.inputType = el.type;
@@ -102,6 +160,7 @@ export async function fillFormInPage(
 ): Promise<FillResult[]> {
   const find = (key: string) => {
     const [kind, value = ''] = key.split(/:(.*)/s);
+    if (kind === 'field') return document.querySelector(`[data-field-path="${value.replace(/["\\]/g, '\\$&')}"] input`);
     return kind === 'id' ? document.getElementById(value) : document.getElementsByName(value)[0] ?? null;
   };
   const notify = (el: Element) => {
@@ -129,6 +188,36 @@ export async function fillFormInPage(
         notify(el);
       }
       check(() => option !== undefined && el.value === option.value);
+    } else if (el instanceof HTMLInputElement && el.type === 'checkbox' && el.parentElement?.querySelector(':scope > button[aria-pressed]')) {
+      // Sí/No con botones: solo se pulsan si no pueden enviar un formulario
+      const buttons = [...el.parentElement.querySelectorAll<HTMLButtonElement>(':scope > button[aria-pressed]')];
+      const button = buttons.find((b) => same(b.textContent ?? '', value));
+      const safe = button !== undefined && (button.form === null || button.type === 'button');
+      if (safe && button.getAttribute('aria-pressed') !== 'true') button.click();
+      check(() => safe && button.getAttribute('aria-pressed') === 'true');
+    } else if (el instanceof HTMLInputElement && el.type === 'checkbox') {
+      // Casillas de una pregunta: mismo name o mismo fieldset. Se marcan las elegidas y se desmarcan las demás.
+      const all = [...document.querySelectorAll('input[type="checkbox"]')].filter((c): c is HTMLInputElement => c instanceof HTMLInputElement);
+      const byName = el.name ? all.filter((c) => c.name === el.name) : [];
+      const inSet = [...(el.closest('fieldset')?.querySelectorAll('input[type="checkbox"]') ?? [])].filter((c): c is HTMLInputElement => c instanceof HTMLInputElement);
+      const boxes = byName.length > 1 ? byName : inSet.length > 1 ? inSet : [el];
+      const text = (c: HTMLInputElement) => c.labels?.[0]?.textContent ?? c.value;
+      const chosen = value.split('\n').map((v) => v.trim()).filter(Boolean);
+      const known = chosen.every((v) => boxes.some((c) => same(text(c), v)));
+      const wanted = (c: HTMLInputElement) => chosen.some((v) => same(text(c), v));
+      // Teamtailor esconde las casillas y muestra un menú propio: se pulsa su opción, que
+      // actualiza las dos cosas. Solo si es un botón que no envía nada.
+      const visible = (c: HTMLInputElement) => {
+        let node: Element | null = c;
+        for (let i = 0; i < 8 && node; i++, node = node.parentElement) {
+          const option = [...node.querySelectorAll<HTMLButtonElement>('button[role="menuitemcheckbox"]')].find((o) => o.dataset.value === c.value);
+          if (option) return option.type === 'button' ? option : null;
+        }
+        return null;
+      };
+      // click() es lo que hace el navegador al pulsarla: cambia la casilla y lanza input/change
+      if (known) boxes.forEach((c) => c.checked !== wanted(c) && (visible(c) ?? c).click());
+      check(() => known && boxes.every((c) => c.checked === wanted(c)));
     } else if (el instanceof HTMLInputElement && el.type === 'radio') {
       const radios = [...document.getElementsByName(el.name)].filter((r): r is HTMLInputElement => r instanceof HTMLInputElement);
       const radio = radios.find((r) => same(r.labels?.[0]?.textContent ?? r.value, value));
@@ -179,7 +268,12 @@ export async function fillFormInPage(
 /** Centro del desplegable, tras llevarlo a la vista; null si no está. */
 export function locateInPage(key: string): { x: number; y: number } | null {
   const [kind, name = ''] = key.split(/:(.*)/s);
-  const el = kind === 'id' ? document.getElementById(name) : document.getElementsByName(name)[0];
+  const el =
+    kind === 'field'
+      ? document.querySelector(`[data-field-path="${name.replace(/["\\]/g, '\\$&')}"] input`)
+      : kind === 'id'
+        ? document.getElementById(name)
+        : document.getElementsByName(name)[0];
   if (!el) return null;
   // El <input> de estos desplegables puede medir 3 px: se pulsa el control entero.
   const target = el.closest('.select__control, [class*="control"]') ?? el;
@@ -193,7 +287,12 @@ export function locateInPage(key: string): { x: number; y: number } | null {
 export function findOptionInPage(key: string, value: string): { x: number; y: number } | null {
   const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const [kind, name = ''] = key.split(/:(.*)/s);
-  const el = kind === 'id' ? document.getElementById(name) : document.getElementsByName(name)[0];
+  const el =
+    kind === 'field'
+      ? document.querySelector(`[data-field-path="${name.replace(/["\\]/g, '\\$&')}"] input`)
+      : kind === 'id'
+        ? document.getElementById(name)
+        : document.getElementsByName(name)[0];
   const listbox = el && document.getElementById(el.getAttribute('aria-controls') ?? '');
   if (!listbox) return null;
   const option = [...listbox.querySelectorAll('[role="option"], [id*="-option-"]')].find((o) => norm(o.textContent ?? '') === norm(value));
@@ -206,7 +305,12 @@ export function findOptionInPage(key: string, value: string): { x: number; y: nu
 /** Texto que muestra el desplegable después de elegir. */
 export function chosenValueInPage(key: string): string {
   const [kind, name = ''] = key.split(/:(.*)/s);
-  const el = kind === 'id' ? document.getElementById(name) : document.getElementsByName(name)[0];
+  const el =
+    kind === 'field'
+      ? document.querySelector(`[data-field-path="${name.replace(/["\\]/g, '\\$&')}"] input`)
+      : kind === 'id'
+        ? document.getElementById(name)
+        : document.getElementsByName(name)[0];
   const control = el?.closest('.select__control, [class*="control"]') ?? el?.parentElement;
   return (control?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }

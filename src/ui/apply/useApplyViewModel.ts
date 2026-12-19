@@ -8,6 +8,7 @@ import {
   initialState,
   isCustom,
   isFillable,
+  isLegal,
   isResume,
   type Row,
   toRow,
@@ -35,8 +36,8 @@ export function useApplyViewModel({ apply }: ApplyDeps, context: ApplyContext) {
     canAttach,
     toFill,
     toRemember,
-    /** Adjuntos que no son el CV: los sube el usuario. */
-    manual: rows.filter((r) => r.proposal.field.kind === 'file' && !isResume(r)),
+    /** Adjuntos que no son el CV y aceptaciones legales: los hace el usuario en la página. */
+    manual: rows.filter((r) => (r.proposal.field.kind === 'file' && !isResume(r)) || isLegal(r)),
 
     read: () =>
       run('reading', async () => {

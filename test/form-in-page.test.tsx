@@ -173,7 +173,207 @@ it('scanFormInPage entiende las preguntas de Lever', () => {
     { key: 'id:location-input', label: 'Current location', kind: 'text', required: true, options: undefined },
     { key: 'name:urls[LinkedIn]', label: 'LinkedIn URL', kind: 'text', required: false, options: undefined },
     { key: 'name:cards[a][field0]', label: 'Are you legally authorized to work in Spain?', kind: 'select', required: true, options: ['Yes', 'No'] },
-    { key: 'name:cards[b][field0]', label: 'Language Skill(s)', kind: 'custom', required: true, options: undefined },
+    { key: 'name:cards[b][field0]', label: 'Language Skill(s)', kind: 'multi', required: true, options: ['English', 'Spanish'] },
     { key: 'name:cards[c][field0]', label: 'Which university?', kind: 'select', required: true, options: ['Other'] },
   ]);
+});
+
+it('fillFormInPage marca las casillas elegidas de Lever y desmarca las demás', async () => {
+  document.body.innerHTML = LEVER;
+  const [english, spanish] = [...document.getElementsByName('cards[b][field0]')] as HTMLInputElement[];
+  english!.checked = true;
+  const results = await fillFormInPage([{ key: 'name:cards[b][field0]', value: 'Spanish' }], null);
+  expect([english!.checked, spanish!.checked]).toEqual([false, true]);
+  expect(results).toEqual([{ key: 'name:cards[b][field0]', status: 'filled' }]);
+});
+
+it('fillFormInPage no toca las casillas si alguna opción no existe', async () => {
+  document.body.innerHTML = LEVER;
+  const results = await fillFormInPage([{ key: 'name:cards[b][field0]', value: 'English\nKlingon' }], null);
+  expect([...document.getElementsByName('cards[b][field0]')].map((c) => (c as HTMLInputElement).checked)).toEqual([false, false]);
+  expect(results).toEqual([{ key: 'name:cards[b][field0]', status: 'rejected' }]);
+});
+
+// Estructura copiada de un formulario real de jobs.ashbyhq.com (recortado, sin <form>).
+const ASHBY = `
+<div class="ashby-application-form">
+  <div data-field-path="_systemfield_name"><label class="_required_f7cvd_91 ashby-application-form-question-title" for="_systemfield_name">Full Name</label>
+    <div><input placeholder="Type here..." name="_systemfield_name" required id="_systemfield_name" type="text"></div></div>
+  <div data-field-path="_systemfield_location"><label for="_systemfield_location">Location</label>
+    <div><input placeholder="Start typing..." role="combobox"></div></div>
+  <div data-field-path="pronouns"><fieldset><label class="ashby-application-form-question-title" for="pronouns">What pronouns should we use?</label>
+    <div><input type="radio" id="e_pronouns-labeled-radio-0" name="e_pronouns"><label for="e_pronouns-labeled-radio-0">She/Her</label></div>
+    <div><input type="radio" id="e_pronouns-labeled-radio-1" name="e_pronouns"><label for="e_pronouns-labeled-radio-1">They/Them</label></div>
+  </fieldset></div>
+  <div data-field-path="anchor"><label class="_required_f7cvd_91 ashby-application-form-question-title" for="anchor">Can you work from the office on Mondays?</label>
+    <div><button type="button" aria-pressed="false" data-option="yes">Yes</button><button type="button" aria-pressed="false" data-option="no">No</button>
+    <input type="checkbox" tabindex="-1" name="anchor"></div></div>
+  <div data-field-path="heard"><fieldset><label class="_required_f7cvd_91 ashby-application-form-question-title" for="heard">How did you hear about us? (select all that apply)</label>
+    <div><span><input type="checkbox" id="e_heard-labeled-checkbox-0" name="LinkedIn"></span><label for="e_heard-labeled-checkbox-0">LinkedIn</label></div>
+    <div><span><input type="checkbox" id="e_heard-labeled-checkbox-1" name="Acme Blog"></span><label for="e_heard-labeled-checkbox-1">Acme Blog</label></div>
+    <div><span><input type="checkbox" id="e_heard-labeled-checkbox-2" name="Conference or Meetup"></span><label for="e_heard-labeled-checkbox-2">Conference or Meetup</label></div>
+  </fieldset></div>
+  <textarea id="g-recaptcha-response-100000" name="g-recaptcha-response"></textarea>
+</div>`;
+
+/** Lo que hace el React de Ashby al pulsar Sí o No. */
+function pressable() {
+  for (const b of document.querySelectorAll('button[aria-pressed]')) {
+    b.addEventListener('click', () => {
+      b.parentElement!.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    });
+  }
+}
+
+it('scanFormInPage lee Ashby aunque no haya <form>', () => {
+  document.body.innerHTML = ASHBY;
+  expect(scanFormInPage().map(({ key, label, kind, required, options }) => ({ key, label, kind, required, options }))).toEqual([
+    { key: 'id:_systemfield_name', label: 'Full Name', kind: 'text', required: true, options: undefined },
+    // Sin id ni name: se encuentra por su contenedor
+    { key: 'field:_systemfield_location', label: 'Location', kind: 'custom', required: false, options: undefined },
+    { key: 'name:e_pronouns', label: 'What pronouns should we use?', kind: 'select', required: false, options: ['She/Her', 'They/Them'] },
+    { key: 'name:anchor', label: 'Can you work from the office on Mondays?', kind: 'select', required: true, options: ['Yes', 'No'] },
+    {
+      key: 'id:e_heard-labeled-checkbox-0',
+      label: 'How did you hear about us? (select all that apply)',
+      kind: 'multi',
+      required: true,
+      options: ['LinkedIn', 'Acme Blog', 'Conference or Meetup'],
+    },
+  ]);
+});
+
+it('scanFormInPage da lo que ya está marcado en Ashby', () => {
+  document.body.innerHTML = ASHBY;
+  document.querySelector('button[data-option="no"]')!.setAttribute('aria-pressed', 'true');
+  (document.getElementById('e_heard-labeled-checkbox-1') as HTMLInputElement).checked = true;
+  (document.getElementById('e_heard-labeled-checkbox-2') as HTMLInputElement).checked = true;
+  const values = Object.fromEntries(scanFormInPage().map((f) => [f.key, f.currentValue]));
+  expect(values['name:anchor']).toBe('No');
+  expect(values['id:e_heard-labeled-checkbox-0']).toBe('Acme Blog\nConference or Meetup');
+});
+
+it('fillFormInPage pulsa Sí/No y marca las casillas de un fieldset en Ashby', async () => {
+  document.body.innerHTML = ASHBY;
+  pressable();
+  const results = await fillFormInPage(
+    [
+      { key: 'name:anchor', value: 'Yes' },
+      { key: 'id:e_heard-labeled-checkbox-0', value: 'LinkedIn\nConference or Meetup' },
+    ],
+    null,
+  );
+  expect(document.querySelector('button[data-option="yes"]')!.getAttribute('aria-pressed')).toBe('true');
+  expect([0, 1, 2].map((i) => (document.getElementById(`e_heard-labeled-checkbox-${i}`) as HTMLInputElement).checked)).toEqual([true, false, true]);
+  expect(results).toEqual([
+    { key: 'name:anchor', status: 'filled' },
+    { key: 'id:e_heard-labeled-checkbox-0', status: 'filled' },
+  ]);
+});
+
+it('fillFormInPage nunca pulsa un botón que envíe el formulario', async () => {
+  document.body.innerHTML = `<form><div><button aria-pressed="false">Yes</button><button aria-pressed="false">No</button>
+    <input type="checkbox" tabindex="-1" name="anchor"></div></form>`;
+  const submit = vi.fn((e: Event) => e.preventDefault());
+  document.querySelector('form')!.addEventListener('submit', submit);
+  const results = await fillFormInPage([{ key: 'name:anchor', value: 'Yes' }], null);
+  expect(submit).not.toHaveBeenCalled();
+  expect(results).toEqual([{ key: 'name:anchor', status: 'rejected' }]);
+});
+
+it('scanFormInPage trata una casilla suelta como pregunta de una opción', () => {
+  document.body.innerHTML = `<form><input id="a" type="text"><label><input type="checkbox" id="consent" name="consent"> I agree to the privacy policy</label></form>`;
+  expect(scanFormInPage().find((f) => f.key === 'id:consent')).toMatchObject({
+    label: 'I agree to the privacy policy',
+    kind: 'multi',
+    options: ['I agree to the privacy policy'],
+  });
+});
+
+it('el modo debugger encuentra el campo de Ashby sin id ni name', async () => {
+  document.body.innerHTML = ASHBY;
+  const { locateInPage } = await import('../src/adapters/form/in-page');
+  expect(locateInPage('field:_systemfield_location')).not.toBeNull();
+});
+
+// Estructura copiada de un formulario real de apply.workable.com (recortado).
+const ICON = '<svg><desc aria-hidden="true"><p>SVGs not supported by this browser.</p></desc><use></use></svg>';
+const WORKABLE = `
+<form>
+  <label><span><span><strong>*</strong></span><span><span id="firstname_label"><strong>First name</strong></span></span></span>
+    <div><input aria-required="true" id="firstname" name="firstname" aria-labelledby="firstname_label" required type="text"></div></label>
+  <label><span><span id="address_label"><strong>Address</strong></span><span> (Optional)</span><span>${ICON}</span></span>
+    <div><input id="address" name="address" aria-labelledby="address_label" type="text" value="Barcelona, Spain"></div></label>
+  <div style="position: absolute; width: 1px; height: 1px; overflow: hidden;"><label><input id="city" aria-hidden="true" tabindex="-1" name="city" type="text"></label></div>
+  <fieldset><legend>Do you have a valid driver's license?</legend>
+    <label><input type="radio" name="QA_1" value="true" aria-hidden="true"><span>YES</span></label>
+    <label><input type="radio" name="QA_1" value="false" aria-hidden="true"><span>NO</span></label></fieldset>
+  <label for="pref">(Optional) Personal Preferences</label><input id="pref" type="text">
+  <span id="resume_label"><strong>Resume</strong></span>
+  <div data-role="dropzone"><label for="input_files_input_X">${ICON}</label>
+    <label tabindex="0" role="button" for="input_files_input_X" id="description_input_X">Choose file</label>
+    <input data-ui="resume" tabindex="-1" id="input_files_input_X" type="file" aria-labelledby="resume_label description_input_X"></div>
+</form>`;
+
+it('scanFormInPage limpia las etiquetas de Workable', () => {
+  document.body.innerHTML = WORKABLE;
+  expect(scanFormInPage().map(({ key, label, kind, required }) => ({ key, label, kind, required }))).toEqual([
+    { key: 'id:firstname', label: 'First name', kind: 'text', required: true },
+    { key: 'id:address', label: 'Address', kind: 'text', required: false },
+    { key: 'name:QA_1', label: "Do you have a valid driver's license?", kind: 'select', required: false },
+    { key: 'id:pref', label: 'Personal Preferences', kind: 'text', required: false },
+    { key: 'id:input_files_input_X', label: 'Resume', kind: 'file', required: false },
+  ]);
+});
+
+// Estructura copiada de un formulario real de Teamtailor (recortado).
+const TEAMTAILOR = `
+<form id="job-application-form">
+  <fieldset><legend><span>Are you based in Chicago?<sup data-asterisk="true" aria-hidden="true">*</sup><span class="sr-only">Required</span></span></legend>
+    <input id="b-true" type="radio" value="true" name="candidate[answers_attributes][0][boolean]"><label for="b-true">Yes</label>
+    <input id="b-false" type="radio" value="false" name="candidate[answers_attributes][0][boolean]"><label for="b-false">No</label></fieldset>
+  <label for="candidate_first_name">First name<sup data-asterisk="true" aria-hidden="true">*</sup><span class="sr-only">Required</span></label>
+  <input autocomplete="given-name" type="text" name="candidate[first_name]" id="candidate_first_name">
+  <fieldset><legend>Which languages do you speak?</legend><div class="hidden">
+    <input type="checkbox" value="1" name="candidate[answers_attributes][7][choices][]" id="c_1"><label for="c_1">Spanish</label>
+    <input type="checkbox" value="7" name="candidate[answers_attributes][7][choices][]" id="c_7"><label for="c_7">English</label>
+    <input type="checkbox" value="14" name="candidate[answers_attributes][7][choices][]" id="c_14"><label for="c_14">English</label></div></fieldset>
+  <input name="candidate[consent_given]" type="hidden" value="0"><input type="checkbox" value="1" name="candidate[consent_given]" id="candidate_consent_given">
+  <label for="candidate_consent_given"><span class="sr-only">Required.</span><p>By submitting this application, I confirm that I have read the Privacy Policy.</p></label>
+</form>`;
+
+it('scanFormInPage entiende Teamtailor: obligatorios con sr-only y opciones repetidas', () => {
+  document.body.innerHTML = TEAMTAILOR;
+  expect(scanFormInPage().map(({ key, label, kind, required, options }) => ({ key, label, kind, required, options }))).toEqual([
+    { key: 'name:candidate[answers_attributes][0][boolean]', label: 'Are you based in Chicago?', kind: 'select', required: true, options: ['Yes', 'No'] },
+    { key: 'id:candidate_first_name', label: 'First name', kind: 'text', required: true, options: undefined },
+    { key: 'name:candidate[answers_attributes][7][choices][]', label: 'Which languages do you speak?', kind: 'multi', required: false, options: ['Spanish', 'English'] },
+    {
+      key: 'id:candidate_consent_given',
+      label: 'By submitting this application, I confirm that I have read the Privacy Policy.',
+      kind: 'multi',
+      required: true,
+      options: ['By submitting this application, I confirm that I have read the Privacy Policy.'],
+    },
+  ]);
+});
+
+it('fillFormInPage pulsa el menú visible de Teamtailor para que lo marcado se vea', async () => {
+  document.body.innerHTML = `<form><fieldset><legend>Languages</legend>
+    <div><button type="button" role="menuitemcheckbox" data-value="1" aria-checked="false">Spanish</button>
+      <button type="button" role="menuitemcheckbox" data-value="7" aria-checked="false">English</button></div>
+    <div class="hidden"><input type="checkbox" value="1" name="langs[]" id="c_1"><label for="c_1">Spanish</label>
+      <input type="checkbox" value="7" name="langs[]" id="c_7"><label for="c_7">English</label></div></fieldset></form>`;
+  // Lo que hace su controlador al pulsar una opción
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')) {
+    b.addEventListener('click', () => {
+      const box = document.querySelector<HTMLInputElement>(`input[value="${b.dataset.value}"]`)!;
+      box.checked = !box.checked;
+      b.setAttribute('aria-checked', String(box.checked));
+    });
+  }
+  const results = await fillFormInPage([{ key: 'name:langs[]', value: 'English' }], null);
+  expect(results).toEqual([{ key: 'name:langs[]', status: 'filled' }]);
+  expect(document.querySelector('[data-value="7"]')!.getAttribute('aria-checked')).toBe('true');
+  expect((document.getElementById('c_1') as HTMLInputElement).checked).toBe(false);
 });

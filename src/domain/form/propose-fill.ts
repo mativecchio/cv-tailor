@@ -1,5 +1,6 @@
 import type { MasterProfile } from '../model';
-import type { FieldProposal, FormField, ProfileFact, SavedAnswer } from './model';
+import { isConsent } from './consent';
+import { type FieldProposal, type FormField, joinChoices, type ProfileFact, type SavedAnswer, splitChoices } from './model';
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 
@@ -50,7 +51,10 @@ export function proposeFill(fields: FormField[], profile: MasterProfile, answers
   return fields.map((field) => {
     if (field.kind === 'file') return { field, value: '', source: isResume(field) ? 'resume' : null };
 
-    if (field.kind === 'text' || field.kind === 'textarea') {
+    if (isConsent(field)) return none(field);
+
+    // Los desplegables propios (la ubicación de Ashby) muestran el dato para elegirlo en la página
+    if (field.kind === 'text' || field.kind === 'textarea' || field.kind === 'custom') {
       const rule = RULES.find((r) => r.matches(field, fold(field.label)));
       const value = rule ? known[rule.fact as Exclude<ProfileFact, 'resume'>] : '';
       if (value) return { field, value, source: rule!.fact };
@@ -58,6 +62,12 @@ export function proposeFill(fields: FormField[], profile: MasterProfile, answers
 
     const answer = saved.get(questionKey(field.label));
     if (answer === undefined) return none(field);
+    if (field.kind === 'multi') {
+      // Solo las opciones que existen en esta pregunta, con su texto exacto
+      const chosen = splitChoices(answer).map((a) => field.options?.find((o) => questionKey(o) === questionKey(a)));
+      if (chosen.length === 0 || chosen.some((o) => o === undefined)) return none(field);
+      return { field, value: joinChoices(chosen as string[]), source: 'saved' };
+    }
     if (field.kind !== 'select') return { field, value: answer, source: 'saved' };
     // En un select solo vale una opción que exista, con su texto exacto
     const option = field.options?.find((o) => questionKey(o) === questionKey(answer));

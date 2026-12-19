@@ -333,6 +333,8 @@ describe('Rellenar el formulario', () => {
     expect(within(await row('Resume/CV')).getByText(/Genera el CV para adjuntarlo/)).not.toBeNull();
     expect(within(await row('Do you need a visa?')).getByText(/Elígela tú en la página/)).not.toBeNull();
     expect(screen.getByRole('list', { name: 'Rellénalos tú en el formulario' }).textContent).toContain('Cover Letter');
+    // Ashby guarda cada respuesta al cambiarla: el usuario lo sabe antes de rellenar
+    expect(screen.getByText(/guardan cada respuesta en cuanto cambia/)).not.toBeNull();
 
     await user.type(within(await row('Why us?')).getByRole('textbox'), 'Porque sí');
     expect((within(await row('Why us?')).getByRole('checkbox', { name: 'Rellenar Why us?' }) as HTMLInputElement).checked).toBe(true);
@@ -396,6 +398,44 @@ describe('Respuestas guardadas', () => {
     await click('Rellenar 2 campos');
     expect(fill.mock.calls[0]![0]).toContainEqual({ key: 'id:src', value: 'Referral' });
     expect(data.answers).toEqual([{ question: 'How did you hear about us?', answer: 'Referral' }]);
+  });
+
+  it('marca casillas de una pregunta, las rellena y las recuerda', async () => {
+    const { user, click, data, fill, scan } = setup();
+    scan.mockResolvedValue([
+      { key: 'name:langs', label: 'Language Skill(s)', kind: 'multi', required: true, currentValue: '', options: ['English', 'Spanish', 'French'] },
+    ]);
+    await click('Analizar oferta');
+    await click('Leer formulario');
+    const languages = within(await row('Language Skill(s)'));
+    await user.click(languages.getByRole('checkbox', { name: 'French' }));
+    await user.click(languages.getByRole('checkbox', { name: 'English' }));
+    expect((languages.getByRole('checkbox', { name: 'Rellenar Language Skill(s)' }) as HTMLInputElement).checked).toBe(true);
+    await user.click(languages.getByRole('checkbox', { name: 'Recordar' }));
+    await click('Rellenar 1 campo');
+    // En el orden de la página, no en el que se marcaron
+    expect(fill.mock.calls[0]![0]).toEqual([{ key: 'name:langs', value: 'English\nFrench' }]);
+    expect(data.answers).toEqual([{ question: 'Language Skill(s)', answer: 'English\nFrench' }]);
+
+    await click('Volver a leer el formulario');
+    await vi.waitFor(async () =>
+      expect((within(await row('Language Skill(s)')).getByRole('checkbox', { name: 'French' }) as HTMLInputElement).checked).toBe(true),
+    );
+    await click('Ajustes');
+    expect((await screen.findByRole('list', { name: 'Respuestas guardadas' })).textContent).toContain('English, French');
+  });
+
+  it('las aceptaciones legales van a la lista de lo que haces tú, sin casilla ni Recordar', async () => {
+    const { click, scan } = setup();
+    scan.mockResolvedValue([
+      { key: 'id:ack', label: 'I acknowledge the Arbitration Agreement', kind: 'multi', required: true, currentValue: '', options: ['I acknowledge the Arbitration Agreement'] },
+    ]);
+    await click('Analizar oferta');
+    await click('Leer formulario');
+    const manual = await screen.findByRole('list', { name: 'Rellénalos tú en el formulario' });
+    expect(manual.textContent).toContain('I acknowledge the Arbitration Agreement');
+    expect(screen.queryByRole('group', { name: 'I acknowledge the Arbitration Agreement' })).toBeNull();
+    expect(screen.getByText(/aceptaciones legales las marcas tú/)).not.toBeNull();
   });
 
   it('en Ajustes se ven y se borran', async () => {

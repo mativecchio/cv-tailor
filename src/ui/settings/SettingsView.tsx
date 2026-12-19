@@ -1,3 +1,4 @@
+import { splitChoices } from '../../domain/form/model';
 import type { SettingsDeps } from './model';
 import { useSettingsViewModel } from './useSettingsViewModel';
 
@@ -80,7 +81,7 @@ export function SettingsView({ deps }: { deps: SettingsDeps }) {
               <li key={question} className="row">
                 <div>
                   <p>{question}</p>
-                  <p className="hint">{answer}</p>
+                  <p className="hint">{splitChoices(answer).join(', ')}</p>
                 </div>
                 <button type="button" aria-label={`Borrar respuesta: ${question}`} onClick={() => void vm.deleteAnswer(question)}>
                   Borrar

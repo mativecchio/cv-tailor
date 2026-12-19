@@ -1,13 +1,18 @@
 /**
- * `select`: <select> o grupo de botones de opción, con sus opciones.
- * `custom`: desplegable propio del ATS o checkbox. La extensión no puede elegir en él:
- * Greenhouse, por ejemplo, ignora los eventos que no vienen del usuario.
+ * `select`: <select>, grupo de botones de opción o botones Sí/No, con sus opciones.
+ * `multi`: casillas de una pregunta; el valor lleva una opción por línea (ver `splitChoices`).
+ * `custom`: desplegable propio del ATS. La extensión no puede elegir en él sin el modo
+ * debugger: Greenhouse, por ejemplo, ignora los eventos que no vienen del usuario.
  */
-export type FieldKind = 'text' | 'textarea' | 'file' | 'select' | 'custom';
+export type FieldKind = 'text' | 'textarea' | 'file' | 'select' | 'multi' | 'custom';
+
+/** Opciones elegidas de un campo `multi`: una por línea. */
+export const splitChoices = (value: string) => value.split('\n').map((v) => v.trim()).filter((v) => v !== '');
+export const joinChoices = (choices: string[]) => choices.join('\n');
 
 /** Un campo del formulario de candidatura, tal como se ve en la página. */
 export interface FormField {
-  /** `id:<id>` o `name:<name>`: con esto se vuelve a encontrar en la página. */
+  /** `id:<id>`, `name:<name>` o `field:<data-field-path>` (Ashby, sin id ni name): con esto se vuelve a encontrar en la página. */
   key: string;
   label: string;
   kind: FieldKind;
@@ -15,7 +20,7 @@ export interface FormField {
   currentValue: string;
   autocomplete?: string;
   inputType?: string;
-  /** Texto de cada opción, solo en `select`. */
+  /** Texto de cada opción, solo en `select` y `multi`. */
   options?: string[];
 }
 

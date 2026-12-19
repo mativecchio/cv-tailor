@@ -22,7 +22,7 @@ npm run build:debugger  # versión con permiso debugger en dist-debugger/
 
 ## Próximo paso
 
-Fase 2 en curso: texto, CV adjunto, selects, botones de opción y respuestas guardadas funcionan en Greenhouse y Lever. El modo debugger (versión `npm run build:debugger`) elige en los desplegables propios. Sigue: probar Ashby y las casillas múltiples. Las funciones de `src/adapters/form/in-page.ts` se ejecutan en la página: no pueden usar nada de fuera de su cuerpo.
+Fase 2 en curso: texto, CV adjunto, selects, botones de opción, botones Sí/No, casillas múltiples y respuestas guardadas funcionan en Greenhouse, Lever, Ashby, Workable y Teamtailor. Las aceptaciones legales nunca se rellenan (`src/domain/form/consent.ts`). El modo debugger (versión `npm run build:debugger`) elige en los desplegables propios. Sigue: la lista de «Antes de publicar». Las funciones de `src/adapters/form/in-page.ts` se ejecutan en la página: no pueden usar nada de fuera de su cuerpo.
 
 Antes de publicar en GitHub:
 

@@ -1,5 +1,6 @@
 import type { FillApplicationForm } from '../../application/fill-application-form';
 import type { Analysis } from '../../application/tailor-cv-for-posting';
+import { isConsent } from '../../domain/form/consent';
 import type { FieldProposal, FillResult } from '../../domain/form/model';
 import type { TailoredCV } from '../../domain/model';
 
@@ -37,9 +38,11 @@ export const initialState: ApplyState = { busy: null, error: null, rows: null, r
 
 const kind = (row: Row) => row.proposal.field.kind;
 /** Campos que la extensión escribe en la página. */
-export const isFillable = (row: Row) => kind(row) === 'text' || kind(row) === 'textarea' || kind(row) === 'select';
+export const isFillable = (row: Row) => ['text', 'textarea', 'select', 'multi'].includes(kind(row)) && !isLegal(row);
 /** Desplegables propios del ATS: la extensión no puede elegir, el usuario sí. */
-export const isCustom = (row: Row) => kind(row) === 'custom';
+export const isCustom = (row: Row) => kind(row) === 'custom' && !isLegal(row);
+/** Aceptaciones legales: siempre las marca el usuario en la página. */
+export const isLegal = (row: Row) => isConsent(row.proposal.field);
 export const isResume = (row: Row) => row.proposal.source === 'resume';
 /** Los datos del perfil no se guardan como respuestas: ya están en el perfil. */
 export const canRemember = (row: Row) =>

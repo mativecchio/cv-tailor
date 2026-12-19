@@ -1,5 +1,6 @@
 import { cvFileName } from '../../domain/cv/cv-file-name';
-import { type ApplyContext, type ApplyDeps, canRemember, isCustom, isFillable, isResume, RESULT_LABEL, type Row } from './model';
+import { joinChoices, splitChoices } from '../../domain/form/model';
+import { type ApplyContext, type ApplyDeps, canRemember, isCustom, isFillable, isLegal, isResume, RESULT_LABEL, type Row } from './model';
 import { useApplyViewModel } from './useApplyViewModel';
 
 type ApplyViewModel = ReturnType<typeof useApplyViewModel>;
@@ -16,7 +17,10 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
   return (
     <section>
       <h2>Formulario de candidatura</h2>
-      <p className="hint">Abre el formulario en esta pestaña. Rellena solo lo que marques y nunca lo envía.</p>
+      <p className="hint">
+        Abre el formulario en esta pestaña. Rellena solo lo que marques y nunca lo envía. Algunos formularios guardan cada
+        respuesta en cuanto cambia, aunque no lo envíes.
+      </p>
       <fieldset className="plain" disabled={busy !== null}>
         <button type="button" onClick={() => void vm.read()}>
           {rows ? 'Volver a leer el formulario' : 'Leer formulario'}
@@ -33,6 +37,7 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
             {vm.manual.length > 0 && (
               <>
                 <h3>Rellénalos tú en el formulario</h3>
+                {vm.manual.some(isLegal) && <p className="hint">Las aceptaciones legales las marcas tú, después de leer lo que aceptas.</p>}
                 <ul aria-label="Rellénalos tú en el formulario">
                   {vm.manual.map((r) => (
                     <li key={r.proposal.field.key}>
@@ -111,6 +116,23 @@ function FieldRow({ row, vm, fileName, result }: { row: Row; vm: ApplyViewModel;
           ))}
         </select>
       )}
+      {kind === 'multi' && (
+        <fieldset className="plain choices" aria-label={`Opciones: ${label}`}>
+          {options?.map((o) => {
+            const chosen = splitChoices(row.value);
+            return (
+              <label key={o} className="check">
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(o)}
+                  onChange={(e) => vm.edit(key, joinChoices(options.filter((x) => (x === o ? e.target.checked : chosen.includes(x)))))}
+                />
+                <span>{o}</span>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
       {kind === 'textarea' && <textarea aria-label={label} value={row.value} onChange={(e) => vm.edit(key, e.target.value)} />}
       {(kind === 'text' || kind === 'custom') && (
         <input
@@ -136,7 +158,7 @@ function FieldRow({ row, vm, fileName, result }: { row: Row; vm: ApplyViewModel;
           <span>Recordar para otras ofertas</span>
         </label>
       )}
-      {currentValue && !isResume(row) && <p className="hint">En la página ya pone: {currentValue}</p>}
+      {currentValue && !isResume(row) && <p className="hint">En la página ya pone: {splitChoices(currentValue).join(', ')}</p>}
       {result && <p className={result === 'filled' ? 'hint' : 'warning'}>{RESULT_LABEL[result as keyof typeof RESULT_LABEL]}</p>}
     </div>
   );

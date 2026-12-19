@@ -62,7 +62,7 @@ El perfil de Chrome, las descargas y las capturas van a un directorio temporal n
 ## Limitaciones conocidas
 
 - Al cerrar Chrome o recargar la extensión se pierde el CV que no se haya descargado.
-- Formularios: los desplegables propios de Greenhouse se eligen a mano salvo con la versión debugger; las casillas múltiples, siempre a mano. En Lever, «Current location» hay que elegirla de sus sugerencias. Solo probado en Greenhouse y Lever.
+- Formularios: los desplegables propios de Greenhouse se eligen a mano salvo con la versión debugger. En Lever, «Current location» y en Ashby «Location» hay que elegirlas de sus sugerencias. Las aceptaciones legales las marcas tú siempre. Probado en Greenhouse, Lever, Ashby, Workable y Teamtailor; Ashby guarda cada respuesta en su servidor en cuanto cambia, antes de enviar.
 - Formularios: el adjunto del CV en Greenhouse no se ha comprobado con la subida real; el panel lo marca como «compruébalo en la página».
 - Las skills escritas a mano no pasan por el guard.
 - El guard no detecta cifras infladas ni tecnologías que no estén ni en el catálogo ni en la oferta.

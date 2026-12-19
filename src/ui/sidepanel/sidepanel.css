@@ -51,3 +51,4 @@ li .hint { margin: 0 0 4px; }
 .answers li { align-items: flex-start; margin-bottom: 8px; }
 .answers p { margin: 0; overflow-wrap: anywhere; }
 .fill-row select { width: 100%; margin-bottom: 4px; }
+.choices { display: grid; gap: 4px; margin: 4px 0 0 24px; }

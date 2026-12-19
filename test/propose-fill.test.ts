@@ -108,6 +108,35 @@ describe('proposeFill con respuestas guardadas', () => {
     expect(proposed([field('id:q', 'Gender', { kind: 'select', options: ['Male', 'Female'] })], fullProfile, answers)).toEqual({ 'id:q': [null, ''] });
   });
 
+  it('en unas casillas propone las opciones guardadas que existen, con su texto exacto', () => {
+    const languages = field('id:l', 'Language Skill(s)', { kind: 'multi', options: ['English', 'Español'] });
+    expect(proposed([languages], fullProfile, [{ question: 'Language skill(s)', answer: 'english\nEspanol' }])).toEqual({
+      'id:l': ['saved', 'English\nEspañol'],
+    });
+    // Si una de las guardadas no está en esta pregunta, no propone nada: la respuesta sería otra
+    expect(proposed([languages], fullProfile, [{ question: 'Language Skill(s)', answer: 'English\nFrench' }])).toEqual({ 'id:l': [null, ''] });
+  });
+
+  it('nunca propone una aceptación legal, aunque esté guardada', () => {
+    const read = field('id:r', 'I confirm I have read the above.', { kind: 'multi', options: ['I confirm I have read the above.'] });
+    const notes = field('id:n', 'We may use AI notetakers', { kind: 'select', options: ['Yes, I consent', 'No, I do not consent'] });
+    const saved = [
+      { question: read.label, answer: 'I confirm I have read the above.' },
+      { question: notes.label, answer: 'Yes, I consent' },
+    ];
+    expect(proposed([read, notes], fullProfile, saved)).toEqual({ 'id:r': [null, ''], 'id:n': [null, ''] });
+  });
+
+  it('una pregunta normal con "authorized" no es una aceptación legal', () => {
+    const work = field('id:w', 'Are you authorized to work in the country?', { kind: 'select', options: ['Yes', 'No'] });
+    expect(proposed([work], fullProfile, [{ question: work.label, answer: 'Yes' }])).toEqual({ 'id:w': ['saved', 'Yes'] });
+  });
+
+  it('propone la ubicación del perfil en un desplegable propio, para elegirla en la página', () => {
+    const p = { ...fullProfile, contact: { ...fullProfile.contact, location: 'Barcelona' } };
+    expect(proposed([field('field:_systemfield_location', 'Location', { kind: 'custom' })], p)).toEqual({ 'field:_systemfield_location': ['location', 'Barcelona'] });
+  });
+
   it('el perfil manda sobre una respuesta guardada', () => {
     expect(proposed([field('id:e', 'Email', { autocomplete: 'email' })], fullProfile, [{ question: 'Email', answer: 'otro@x.com' }])).toEqual({ 'id:e': ['email', 'mati@example.com'] });
   });

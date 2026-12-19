@@ -88,7 +88,7 @@ src/
 
 ### Criterios de aceptación
 
-- [x] Lee los campos del formulario de candidatura (el `<form>` con más campos) con su etiqueta, tipo y si es obligatorio.
+- [x] Lee los campos del formulario de candidatura (el `<form>` con más campos, o la página entera si no hay `<form>`, como en Ashby) con su etiqueta, tipo y si es obligatorio.
 - [x] Propone nombre, apellidos, email, teléfono, LinkedIn, GitHub y ciudad desde el perfil, solo con etiquetas cortas y claras. No adivina preguntas ni desplegables.
 - [x] No marca para rellenar un campo que ya tiene valor en la página.
 - [x] Escribe con el setter nativo + `input`/`change` (probado con un input controlado por React y en Greenhouse real) y comprueba que el valor se queda.
@@ -96,16 +96,24 @@ src/
 - [x] Nunca envía el formulario (test).
 - [x] Rellena `<select>` y botones de opción (sí/no) con la opción elegida, sin distinguir mayúsculas ni acentos.
 - [x] Respuestas guardadas: el usuario marca "Recordar" y se proponen cuando otra oferta hace la misma pregunta. Se ven y se borran en Ajustes. En un select solo se propone si la respuesta está entre las opciones.
-- [x] Desplegables propios del ATS (Greenhouse) y casillas múltiples: se muestran con la respuesta guardada para que el usuario la elija en la página. Greenhouse ignora los eventos que no vienen del usuario, así que la extensión no puede elegir por él.
+- [x] Desplegables propios del ATS (Greenhouse): se muestran con la respuesta guardada para que el usuario la elija en la página. Greenhouse ignora los eventos que no vienen del usuario, así que la extensión no puede elegir por él.
+- [x] Casillas de una pregunta (mismo `name`, como en Lever, o mismo `fieldset`, como en Ashby): el panel muestra una casilla por opción; marca las elegidas y desmarca las demás; si alguna opción ya no existe, no toca ninguna. Una respuesta guardada solo se propone si todas sus opciones existen.
 - [x] Lever: etiquetas desde `.application-label` y obligatorios marcados con ✱.
 - [x] Modo debugger para los desplegables propios: solo en la versión `npm run build:debugger`, apagado por defecto en Ajustes y con la explicación del permiso. Elige con clics reales la opción exacta aprobada; si no está, cierra el menú sin elegir. Apagado, se eligen a mano. Probado en Greenhouse real.
-- [ ] Probado en Ashby, Workable y Teamtailor.
+- [x] Ashby: lee la página sin `<form>`, la pregunta desde el `<label>` del campo, los obligatorios por su clase, y los botones Sí/No como un select. Nunca pulsa un botón que pueda enviar un formulario (test). Probado en tres formularios reales.
+- [x] Workable: etiquetas sin el texto de los iconos SVG, con el «*» al principio y sin «(Optional)»; ignora los campos de texto ocultos que rellena la página. Probado en un formulario real.
+- [x] Teamtailor: obligatorios marcados solo para lectores de pantalla; en las casillas con menú propio pulsa la opción visible para que se vea lo marcado. Probado en un formulario real.
+- [x] Aceptaciones legales (casilla suelta, o texto de aceptación, privacidad, términos, arbitraje…): nunca se rellenan, proponen ni recuerdan; salen en «Rellénalos tú». Revisado con un agente independiente: una respuesta guardada aceptaría el acuerdo de otra empresa, y Ashby guarda cada valor al instante.
+- [x] Campos sin `id` ni `name` (la ubicación de Ashby): se encuentran por su `data-field-path` y se muestran como desplegable a elegir en la página, con la ubicación del perfil.
 - [ ] Formularios dentro de iframes de otro dominio (`activeTab` solo da acceso a la página principal).
 
 Visto en ATS reales, con los envíos bloqueados:
 - Greenhouse (job-boards.greenhouse.io): al adjuntar, sube el archivo a su S3 en ese momento. Sus desplegables solo se abren con eventos de usuario reales.
 - Lever (jobs.lever.co): al adjuntar, envía el CV a su `parseResume`. "Current location" borra lo escrito si no se elige una sugerencia; el panel lo indica como no aceptado.
-La UI avisa de que algunos formularios suben el CV al adjuntarlo.
+- Ashby (jobs.ashbyhq.com): sin `<form>`; la oferta se carga con un POST de solo lectura (`ApiJobPosting`). Guarda cada valor en su servidor al cambiarlo (`ApiSetFormValue`), antes de enviar. «Location» es un combobox sin `id` ni `name`: se encuentra por su contenedor.
+- Workable (apply.workable.com): etiquetas con iconos SVG y «*» delante; campos ocultos city/postcode/country.
+- Teamtailor: casillas ocultas detrás de un menú propio; alguna oferta repite la misma opción.
+La UI avisa de que algunos formularios suben el CV al adjuntarlo y de que algunos guardan cada respuesta al cambiarla.
 
 
 - Adapters por ATS: Greenhouse, Lever, Ashby, Workable, Teamtailor. Filler genérico (labels + LLM) como fallback.
