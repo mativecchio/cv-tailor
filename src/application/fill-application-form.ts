@@ -1,11 +1,15 @@
 import { cvFileName } from '../domain/cv/cv-file-name';
 import type { FieldProposal, FillEntry, FillResult, SavedAnswer } from '../domain/form/model';
-import { proposeFill } from '../domain/form/propose-fill';
+import { isConsent } from '../domain/form/consent';
+import { proposeFill, questionKey } from '../domain/form/propose-fill';
 import type { MasterProfile, TailoredCV } from '../domain/model';
 import type { AnswersPort, CustomFieldPort, DebuggerModePort, FormPort, PdfRendererPort, StoragePort } from './ports';
 
 /** Fase 2: propone valores para el formulario de candidatura y escribe los que apruebe el usuario. Nunca lo envía. */
 export class FillApplicationForm {
+  /** Aceptaciones legales del último formulario leído: nunca se escriben ni se recuerdan, aunque la UI las mande. */
+  private consent = { keys: new Set<string>(), questions: new Set<string>() };
+
   constructor(
     private readonly ports: {
       form: FormPort;
@@ -31,11 +35,13 @@ export class FillApplicationForm {
       this.ports.answers.loadAnswers(),
       profile ?? this.ports.storage.loadProfile(),
     ]);
+    const legal = fields.filter(isConsent);
+    this.consent = { keys: new Set(legal.map((f) => f.key)), questions: new Set(legal.map((f) => questionKey(f.label))) };
     return proposeFill(fields, known, answers);
   }
 
   remember(answers: SavedAnswer[]): Promise<void> {
-    return this.ports.answers.saveAnswers(answers);
+    return this.ports.answers.saveAnswers(answers.filter((a) => !this.consent.questions.has(questionKey(a.question))));
   }
 
   async fill(
@@ -43,6 +49,9 @@ export class FillApplicationForm {
     resume: { key: string; cv: TailoredCV; profile: MasterProfile; company: string } | null,
     custom: FillEntry[] = [],
   ): Promise<FillResult[]> {
+    const allowed = (e: FillEntry) => !this.consent.keys.has(e.key);
+    entries = entries.filter(allowed);
+    custom = custom.filter(allowed);
     const file = resume && {
       key: resume.key,
       name: cvFileName(resume.profile.name, resume.company),
