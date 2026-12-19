@@ -58,6 +58,19 @@ describe('scanFormInPage', () => {
     document.body.innerHTML = '<p>Oferta</p>';
     expect(scanFormInPage()).toEqual([]);
   });
+
+  it('ignora las preferencias de cookies: antes de pulsar «Apply» no hay formulario (Teamtailor)', () => {
+    document.body.innerHTML = `<dialog aria-label="This website uses cookies" open><button>Accept all cookies</button></dialog>
+      <dialog aria-label="Select which cookies you accept"><input type="checkbox" id="analytics"><label for="analytics">Analytics</label></dialog>
+      <p>Oferta</p>`;
+    expect(scanFormInPage()).toEqual([]);
+  });
+
+  it('quita la marca de obligatorio del texto de cada opción', () => {
+    document.body.innerHTML = `<form><input type="checkbox" value="1" name="consent" id="consent">
+      <label for="consent">I have read and accept the Privacy Policy.<sup>*</sup></label></form>`;
+    expect(scanFormInPage()[0]).toMatchObject({ options: ['I have read and accept the Privacy Policy.'] });
+  });
 });
 
 describe('fillFormInPage', () => {

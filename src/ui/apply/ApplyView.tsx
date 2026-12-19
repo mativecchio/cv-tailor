@@ -25,7 +25,12 @@ export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyCo
         <button type="button" onClick={() => void vm.read()}>
           {rows ? 'Volver a leer el formulario' : 'Leer formulario'}
         </button>
-        {rows?.length === 0 && <p>No encuentro un formulario en esta pestaña.</p>}
+        {rows?.length === 0 && (
+          <p>
+            No encuentro un formulario en esta pestaña. Si la oferta lo abre aparte, pulsa el botón para solicitar («Apply») y
+            vuelve a leerlo.
+          </p>
+        )}
 
         {rows && rows.length > 0 && (
           <>

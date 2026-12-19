@@ -366,6 +366,8 @@ describe('Rellenar el formulario', () => {
     await click('Analizar oferta');
     await click('Leer formulario');
     await screen.findByText(/No encuentro un formulario/);
+    // Teamtailor y otros lo abren al pulsar «Apply»
+    expect(screen.getByText(/pulsa el botón para solicitar/)).not.toBeNull();
   });
 });
 

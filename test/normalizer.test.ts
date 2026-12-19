@@ -13,6 +13,13 @@ describe('TechNormalizer.findMentions', () => {
     ['Node.js', 'nodejs'],
     ['CI/CD', 'cicd'],
     ['Ports & Adapters', 'hexagonal'],
+    ['Tailwind CSS', 'tailwind'],
+    ['TailwindCSS', 'tailwind'],
+    ['SASS', 'sass'],
+    ['SCSS', 'sass'],
+    ['styled-components', 'styledComponents'],
+    ['OAuth 2.0', 'oauth'],
+    ['version control using Git', 'git'],
   ])('%s → %s', (text, expected) => {
     expect(canon(text)).toEqual([expected]);
   });

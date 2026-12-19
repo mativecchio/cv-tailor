@@ -112,7 +112,7 @@ Visto en ATS reales, con los envíos bloqueados:
 - Lever (jobs.lever.co): al adjuntar, envía el CV a su `parseResume`. "Current location" borra lo escrito si no se elige una sugerencia; el panel lo indica como no aceptado.
 - Ashby (jobs.ashbyhq.com): sin `<form>`; la oferta se carga con un POST de solo lectura (`ApiJobPosting`). Guarda cada valor en su servidor al cambiarlo (`ApiSetFormValue`), antes de enviar. «Location» es un combobox sin `id` ni `name`: se encuentra por su contenedor.
 - Workable (apply.workable.com): etiquetas con iconos SVG y «*» delante; campos ocultos city/postcode/country.
-- Teamtailor: casillas ocultas detrás de un menú propio; alguna oferta repite la misma opción.
+- Teamtailor: casillas ocultas detrás de un menú propio; alguna oferta repite la misma opción. Con dominio propio (p. ej. ERNI) el formulario se abre al pulsar «Apply»; antes solo hay las preferencias de cookies, que se ignoran (también al extraer la oferta). El CV se sube a su servidor en cuanto se adjunta, antes de enviar.
 La UI avisa de que algunos formularios suben el CV al adjuntarlo y de que algunos guardan cada respuesta al cambiarla.
 
 

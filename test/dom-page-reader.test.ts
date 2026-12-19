@@ -37,6 +37,15 @@ describe('DomPageReader', () => {
     expect(error).toMatchObject({ kind: 'empty' });
   });
 
+  it('quita los avisos de cookies y los diálogos cerrados (Teamtailor)', async () => {
+    const page = `<body><dialog aria-label="This website uses cookies" open><p>Accept all cookies</p></dialog>
+      <dialog aria-label="Select which cookies you accept"><p>Strictly necessary</p></dialog>
+      <main><h1>React Developer</h1><p>${filler}</p></main></body>`;
+    const { text } = await reader({ html: page }).readCurrentPage();
+    expect(text).toContain('React Developer');
+    expect(text).not.toMatch(/cookies|Strictly necessary/);
+  });
+
   it('pestaña sin acceso → PageReadError "no-access"', async () => {
     const blocked = new DomPageReader(async () => {
       throw new Error('Cannot access a chrome:// URL');

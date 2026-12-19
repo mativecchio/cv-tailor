@@ -1,6 +1,6 @@
 import { Readability } from '@mozilla/readability';
 
-const NOISE = 'script, style, noscript, template, svg, nav, footer, [role="navigation"], [role="contentinfo"], [hidden]';
+const NOISE = 'script, style, noscript, template, svg, nav, footer, [role="navigation"], [role="contentinfo"], [hidden], dialog:not([open]), [aria-label*="cookie" i]';
 const BLOCKS = 'address, article, aside, blockquote, dd, div, dl, dt, h1, h2, h3, h4, h5, h6, header, li, main, ol, p, pre, section, table, td, th, tr, ul';
 
 /** Texto principal de una página. Modifica `doc`: pásale una copia. */

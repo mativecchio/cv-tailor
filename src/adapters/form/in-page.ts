@@ -23,12 +23,16 @@ export function scanFormInPage(): FormField[] {
     (ids ?? '').split(/\s+/).map((id) => document.getElementById(id)).filter((e) => e?.getAttribute('role') !== 'button').map(text).join(' ');
   const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
   const optionText = (o: HTMLOptionElement) => clean(o.textContent ?? '');
-  const choiceText = (r: HTMLInputElement) => clean(r.labels?.[0] ? text(r.labels[0]) : r.value);
+  // Al final (Greenhouse, Lever) o al principio (Workable)
+  const REQUIRED_MARK = /^\s*[*✱]\s*|\s*[*✱]\s*$/;
+  const choiceText = (r: HTMLInputElement) => clean(r.labels?.[0] ? text(r.labels[0]) : r.value).replace(REQUIRED_MARK, '');
 
   const usable = (el: Element): el is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement => {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return false;
     if (el instanceof HTMLInputElement && SKIP_TYPES.includes(el.type)) return false;
     if (el.disabled || el.name.startsWith('g-recaptcha')) return false;
+    // Preferencias de cookies: un diálogo cerrado o un aviso (Teamtailor, antes de pulsar «Apply»)
+    if (el.closest('dialog:not([open]), [aria-label*="cookie" i]')) return false;
     // Campos de texto ocultos que rellena la propia página (Workable: city, postcode…).
     // Los botones de opción con aria-hidden sí cuentan: se dibujan con otro elemento encima.
     const choice = el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox');
@@ -108,8 +112,6 @@ export function scanFormInPage(): FormField[] {
         el.name ||
         el.id,
     );
-    // Al final (Greenhouse, Lever) o al principio (Workable)
-    const REQUIRED_MARK = /^\s*[*✱]\s*|\s*[*✱]\s*$/;
     const OPTIONAL_MARK = /^\s*\((optional|opcional)\)\s*|\s*\((optional|opcional)\)\s*$/i;
     // Ashby marca los obligatorios con una clase en la etiqueta de la pregunta
     const requiredClass = grouped && /(^|[\s_-])required/i.test(questionEl()?.className ?? '');
