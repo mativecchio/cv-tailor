@@ -8,7 +8,7 @@ import type { DownloadPort, LLMPort, PageReaderPort, PdfRendererPort, StoragePor
 
 export interface TailorPorts {
   page: PageReaderPort;
-  llm: LLMPort;
+  llm: Pick<LLMPort, 'extractPosting' | 'tailorCV'>;
   pdf: PdfRendererPort;
   storage: Pick<StoragePort, 'loadProfile' | 'saveApplication'>;
   downloads: DownloadPort;

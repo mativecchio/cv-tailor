@@ -20,3 +20,8 @@ export const tailoredDraftSchema = z.object({
     }),
   ),
 });
+
+/** Raíz objeto (structured outputs la exige); `answer` nullable: el modelo decide si el perfil da para responder. */
+export const draftedAnswersSchema = z.object({
+  answers: z.array(z.object({ id: z.string(), answer: z.string().nullable() })),
+});

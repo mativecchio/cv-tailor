@@ -1,9 +1,10 @@
-import type { FillEntry, FillResult, FormField, SavedAnswer } from '../domain/form/model';
+import type { DraftedAnswer, FillEntry, FillResult, FormField, OpenQuestion, SavedAnswer } from '../domain/form/model';
 import type { JobPosting, MasterProfile, RequirementMatch, TailoredCV } from '../domain/model';
 
 export type PageReadErrorKind =
   | 'no-access' // página restringida (chrome://) o sin permiso sobre la pestaña
-  | 'empty';
+  | 'empty'
+  | 'tab-changed'; // the tab whose form was read was closed or navigated away
 
 export class PageReadError extends Error {
   override readonly name = 'PageReadError';
@@ -41,6 +42,13 @@ export class LLMError extends Error {
 export interface LLMPort {
   extractPosting(page: { url: string; title: string; text: string }): Promise<JobPosting>;
   tailorCV(input: { posting: JobPosting; profile: MasterProfile; matches: RequirementMatch[] }): Promise<TailoredCV>;
+  /** Una respuesta por pregunta respondida; las que el LLM no respondió no aparecen. */
+  draftAnswers(input: {
+    posting: JobPosting;
+    profile: MasterProfile;
+    matches: RequirementMatch[];
+    questions: OpenQuestion[];
+  }): Promise<DraftedAnswer[]>;
 }
 
 export interface PdfRendererPort {

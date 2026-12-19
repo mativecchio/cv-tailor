@@ -18,7 +18,7 @@ const APPLICATION_PREFIX = 'application:';
 const ANSWERS_KEY = 'answers';
 const DEBUGGER_MODE_KEY = 'debuggerMode';
 const LLM_ENGINE_KEY = 'llmEngine';
-const answersSchema = z.array(z.object({ question: z.string(), answer: z.string() }));
+const answersSchema = z.array(z.object({ question: z.string(), answer: z.string(), company: z.string().optional() }));
 
 export class ChromeStorage implements StoragePort, ApiKeyPort, AnswersPort, LlmEnginePort {
   constructor(private readonly area: KeyValueArea = chrome.storage.local) {}

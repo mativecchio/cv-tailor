@@ -15,6 +15,10 @@ export class SelectedLLM implements LLMPort {
     return (await this.llm()).tailorCV(input);
   }
 
+  async draftAnswers(input: Parameters<LLMPort['draftAnswers']>[0]) {
+    return (await this.llm()).draftAnswers(input);
+  }
+
   private async llm(): Promise<LLMPort> {
     return this.by[await this.engines.loadLlmEngine()];
   }
