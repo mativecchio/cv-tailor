@@ -1,4 +1,5 @@
 import type { FillEntry, FillResult } from '../../domain/form/model';
+import { ScannedTab, scannedTab } from '../page/active-tab';
 import { chosenValueInPage, findOptionInPage, locateInPage } from './in-page';
 
 export interface DebuggerSession {
@@ -6,11 +7,9 @@ export interface DebuggerSession {
   detach(): Promise<void>;
 }
 
-/** Se conecta a la pestaña activa. Chrome muestra "está depurando este navegador" mientras dure. */
-export async function attachToActiveTab(): Promise<DebuggerSession> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined) throw new Error('No hay pestaña activa');
-  const target = { tabId: tab.id };
+/** Attaches to the tab whose form was read. Chrome shows "is debugging this browser" while it lasts. */
+export async function attachToScannedTab(tab: ScannedTab = scannedTab): Promise<DebuggerSession> {
+  const target = { tabId: await tab.get() };
   await chrome.debugger.attach(target, '1.3');
   return {
     send: (method, params) => chrome.debugger.sendCommand(target, method, params),
@@ -27,7 +26,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
  */
 export class DebuggerChooser {
   constructor(
-    private readonly attach: () => Promise<DebuggerSession> = attachToActiveTab,
+    private readonly attach: () => Promise<DebuggerSession> = attachToScannedTab,
     /** Espera a que la página reaccione entre pasos. */
     private readonly delayMs = 250,
   ) {}

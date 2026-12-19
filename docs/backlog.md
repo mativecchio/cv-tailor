@@ -29,7 +29,7 @@ comment or test name is left and the checks pass.
 
 ### CVT-4 — Fill the tab that was read, not whichever is active
 
-**Status:** ready · **Horizon:** now · **Lane:** foundation
+**Status:** in progress · **Horizon:** now · **Lane:** foundation
 **Depends on:** — · **Needs you:** —
 **Area:** form · **Opened:** 2026-12-19
 
