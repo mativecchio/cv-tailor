@@ -118,6 +118,7 @@ host/
 - [x] Los borradores empiezan sin marcar y sin Recordar; una respuesta tardía no pisa lo que editaste y se descarta si se volvió a leer el formulario o se analizó otra oferta.
 - [x] Una respuesta guardada recuerda para qué empresa se escribió; si se propone en otra oferta y nombra a esa empresa, el panel avisa antes de rellenar y empieza sin marcar.
 - [x] «Necesita atención (N)» con anterior/siguiente: borradores sin revisar, obligatorios vacíos, preguntas que el LLM no redactó y campos que la página no aceptó.
+- [x] Tecnoempleo: la pregunta de unos botones de opción sin fieldset ni grupo ARIA es el texto de antes (sin el «N - » ni el grupo anterior); un campo de texto sin etiqueta toma el `<label>` de al lado; «(Obligatorio)» en el título de la sección marca sus preguntas como obligatorias. Test con el markup de un formulario real; falta volver a probarlo en la página.
 - [ ] Formularios dentro de iframes de otro dominio (`activeTab` solo da acceso a la página principal).
 
 Visto en ATS reales, con los envíos bloqueados:
@@ -126,6 +127,7 @@ Visto en ATS reales, con los envíos bloqueados:
 - Ashby (jobs.ashbyhq.com): sin `<form>`; la oferta se carga con un POST de solo lectura (`ApiJobPosting`). Guarda cada valor en su servidor al cambiarlo (`ApiSetFormValue`), antes de enviar. «Location» es un combobox sin `id` ni `name`: se encuentra por su contenedor.
 - Workable (apply.workable.com): etiquetas con iconos SVG y «*» delante; campos ocultos city/postcode/country.
 - Teamtailor: casillas ocultas detrás de un menú propio; alguna oferta repite la misma opción. Con dominio propio (p. ej. ERNI) el formulario se abre al pulsar «Apply»; antes solo hay las preferencias de cookies, que se ignoran (también al extraer la oferta). El CV se sube a su servidor en cuanto se adjunta, antes de enviar.
+- Tecnoempleo (enviar.php): preguntas Sí/No como un `<b>` seguido de radios, sin fieldset; obligatorias solo por el «(Obligatorio)» del título de la sección.
 La UI avisa de que algunos formularios suben el CV al adjuntarlo y de que algunos guardan cada respuesta al cambiarla.
 
 

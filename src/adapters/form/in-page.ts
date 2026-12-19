@@ -59,6 +59,10 @@ export function scanFormInPage(): FormField[] {
   const form: ParentNode | undefined = forms.sort((a, b) => count(b) - count(a)).find((f) => count(f) > 0) ?? (count(document.body) > 0 ? document.body : undefined);
   if (!form) return [];
 
+  // Tecnoempleo: «(Obligatorio)» en el título de una sección vale para lo que hay debajo
+  const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')];
+  const REQUIRED_SECTION = /\((obligatorio|required)\)/i;
+
   const fields: FormField[] = [];
   const seen = new Set<Element>();
   for (const el of form.querySelectorAll(CONTROLS)) {
@@ -99,6 +103,32 @@ export function scanFormInPage(): FormField[] {
       text(questionEl()) ||
       textOf(el.closest('[role="group"][aria-labelledby], [role="radiogroup"][aria-labelledby]')?.getAttribute('aria-labelledby') ?? null) ||
       '';
+    // Tecnoempleo: la pregunta es el texto de antes de las opciones (<b>, <p>…), sin fieldset ni grupo
+    // ARIA. Se salta los <br> y las opciones de este grupo; otro control delante es el grupo anterior.
+    const before = (): string => {
+      const isOption = (c: Element) => c instanceof HTMLInputElement && c.type === 'radio' && c.name === el.name;
+      let node: Node | null = el.labels?.[0] ?? el;
+      while (node && node !== form) {
+        for (let prev = node.previousSibling; prev; prev = prev.previousSibling) {
+          if (prev instanceof Element) {
+            const controls = [...(prev.matches(CONTROLS) ? [prev] : []), ...prev.querySelectorAll(CONTROLS)].filter(
+              (c) => !(c instanceof HTMLInputElement && c.type === 'hidden'),
+            );
+            if (controls.some((c) => !isOption(c))) return '';
+            if (controls.length === 0 && clean(text(prev))) return clean(text(prev)).replace(/^\d+\s*-\s+/, '');
+          } else if (prev.nodeType === Node.TEXT_NODE && clean(prev.textContent ?? '')) {
+            return clean(prev.textContent ?? '').replace(/^\d+\s*-\s+/, '');
+          }
+        }
+        node = node.parentNode;
+      }
+      return '';
+    };
+    // Tecnoempleo: un campo de texto sin etiqueta propia, justo después de un <label> que lo explica
+    const adjacent = () => {
+      const prev = el.previousElementSibling;
+      return prev instanceof HTMLLabelElement && !prev.htmlFor ? text(prev) : '';
+    };
     // En los adjuntos el <label> suele decir "Attach", y en los botones de opción cada
     // <label> es una respuesta: ahí manda la pregunta.
     const own = () =>
@@ -107,8 +137,9 @@ export function scanFormInPage(): FormField[] {
     const lever = text(el.closest('.application-question')?.querySelector('.application-label'));
     const raw = clean(
       lever ||
-        (isFile || grouped ? question() || own() : own() || question()) ||
+        (isFile || grouped ? question() || (isRadio ? before() : '') || own() : own() || question()) ||
         el.getAttribute('placeholder') ||
+        (isFile || isChoice ? '' : adjacent()) ||
         el.name ||
         el.id,
     );
@@ -119,11 +150,13 @@ export function scanFormInPage(): FormField[] {
     const requiredHidden = [el.labels?.[0], questionEl()].some((n) =>
       [...(n?.querySelectorAll('.sr-only, .visually-hidden') ?? [])].some((e) => /^\s*required\.?\s*$/i.test(e.textContent ?? '')),
     );
+    const heading = headings.filter((h) => h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    const requiredSection = REQUIRED_SECTION.test(text(heading));
     const field: FormField = {
       key,
       label: raw.replace(OPTIONAL_MARK, '').replace(REQUIRED_MARK, '').replace(OPTIONAL_MARK, ''),
       kind: isFile ? 'file' : isSelect ? 'select' : isMulti ? 'multi' : isCustom ? 'custom' : el instanceof HTMLTextAreaElement ? 'textarea' : 'text',
-      required: el.required || el.getAttribute('aria-required') === 'true' || REQUIRED_MARK.test(raw) || requiredClass || requiredHidden,
+      required: el.required || el.getAttribute('aria-required') === 'true' || REQUIRED_MARK.test(raw) || requiredClass || requiredHidden || requiredSection,
       currentValue: isFile || isChoice ? '' : el.value,
     };
     if (el instanceof HTMLSelectElement) {
