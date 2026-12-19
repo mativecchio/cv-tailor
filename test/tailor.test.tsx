@@ -577,12 +577,39 @@ describe('Varios análisis', () => {
     expect(screen.queryByLabelText('Titular')).toBeNull();
   });
 
-  it('after ✕ the focus goes to the tab now selected', async () => {
+  it('after ✕ the focus goes to the tab now selected, or to Analizar oferta when none is left', async () => {
     const ctx = setup();
     await analyse(ctx, offer(1));
     await analyse(ctx, offer(2));
     await ctx.click(`Cerrar el análisis de ${label(offer(2))}`);
     await vi.waitFor(() => expect(document.activeElement?.textContent).toBe(label(offer(1))));
+    await ctx.click(`Cerrar el análisis de ${label(offer(1))}`);
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('Analizar oferta'));
+  });
+
+  it('after ✕, a tab opened later does not take the focus', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await analyse(ctx, offer(2));
+    await ctx.click(`Cerrar el análisis de ${label(offer(2))}`);
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe(label(offer(1))));
+    await ctx.user.click(await screen.findByRole('button', { name: 'Leer formulario' }));
+    await analyse(ctx, offer(3));
+    expect(document.activeElement?.textContent).not.toBe(label(offer(3)));
+  });
+
+  it('switching analysis clears the rows read for the other offer', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await analyse(ctx, offer(2));
+    await ctx.user.click(await tab(offer(1)));
+    await ctx.click('Leer formulario');
+    const row = await screen.findByRole('group', { name: 'Why us?' });
+    await ctx.user.type(within(row).getByRole('textbox'), 'Porque sí');
+    await ctx.user.click(await tab(offer(2)));
+    await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Why us?' })).toBeNull());
+    await ctx.user.click(await tab(offer(1)));
+    expect(screen.queryByRole('group', { name: 'Why us?' })).toBeNull();
   });
 
   it('closing a tab clears the cap message', async () => {
@@ -917,8 +944,10 @@ describe('Redactar respuestas', () => {
     expect((await box('Why us?')).value).toBe('');
   });
 
-  it('analizar otra oferta mientras redacta descarta el resultado', async () => {
-    const s = setup();
+  it('volver a analizar la oferta mientras redacta descarta el resultado', async () => {
+    // Each analysis gets its own createdAt, which is what discards the draft.
+    let t = Date.parse('2026-12-19T10:00:00Z');
+    const s = setup({ now: () => new Date((t += 1000)) });
     const reply = deferred<DraftedAnswer[]>();
     s.draftAnswers.mockReturnValue(reply.promise);
     await ready(s);

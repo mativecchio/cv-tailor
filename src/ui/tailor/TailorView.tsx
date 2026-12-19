@@ -20,7 +20,13 @@ export function TailorView({ vm, onOpenSettings }: { vm: TailorViewModel; onOpen
     <>
       <AnalysisTabs vm={vm} />
       <fieldset className="plain" disabled={busy !== null}>
-        <button type="button" className={analysis ? undefined : 'primary'} onClick={() => void vm.analyze()}>
+        <button
+          key={vm.refocus?.id === null ? `refocus-${vm.refocus.n}` : 'analyze'}
+          type="button"
+          className={analysis ? undefined : 'primary'}
+          autoFocus={vm.refocus?.id === null}
+          onClick={() => void vm.analyze()}
+        >
           Analizar oferta
         </button>
         {analysis && (

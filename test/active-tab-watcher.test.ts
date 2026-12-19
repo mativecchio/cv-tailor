@@ -108,6 +108,15 @@ describe('ChromeActiveTab', () => {
     expect(urls).toEqual([]);
   });
 
+  it('stopped before its window is known, reports nothing', async () => {
+    const b = browser({ id: 1, url: 'https://a/', windowId: 1, active: true });
+    const urls: string[] = [];
+    new ChromeActiveTab(() => b.api).watch((u) => urls.push(u))();
+    await flush();
+    expect(urls).toEqual([]);
+    expect(b.listeners()).toBe(0);
+  });
+
   it('without a window to follow, reports nothing and does not throw', async () => {
     const b = browser({ id: 1, url: 'https://a/', windowId: 1, active: true }, { id: 2, url: 'https://b/', windowId: 1 });
     b.api.windows.getCurrent = () => Promise.reject(new Error('No window'));

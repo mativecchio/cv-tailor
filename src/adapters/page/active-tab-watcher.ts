@@ -48,7 +48,6 @@ export class ChromeActiveTab implements ActiveTabPort {
     tabs.onUpdated.addListener(onUpdated);
     void windows.getCurrent().then(
       (w) => {
-        if (stopped) return;
         windowId = w.id;
         report(tabs.query({ active: true, currentWindow: true }).then(([tab]) => tab));
       },

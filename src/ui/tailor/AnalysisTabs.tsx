@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { TailorViewModel } from './useTailorViewModel';
 
 /**
@@ -6,8 +5,7 @@ import type { TailorViewModel } from './useTailorViewModel';
  * Selecting stays possible while an operation runs; closing does not.
  */
 export function AnalysisTabs({ vm }: { vm: TailorViewModel }) {
-  // Closing removes the focused ✕: the tabs are mounted again and the selected one takes the focus.
-  const [closes, setCloses] = useState(0);
+  const { refocus } = vm;
   if (vm.tabs.length === 0) return null;
   return (
     <nav aria-label="Análisis abiertos">
@@ -15,10 +13,11 @@ export function AnalysisTabs({ vm }: { vm: TailorViewModel }) {
         {vm.tabs.map(({ id, label, selected }) => (
           <li key={id} className={selected ? 'selected' : undefined}>
             <button
-              key={closes}
+              // Only the tab a close selected takes the focus, once: tabs mounted later do not.
+              key={refocus?.id === id ? `refocus-${refocus.n}` : 'tab'}
               type="button"
               aria-current={selected ? 'true' : undefined}
-              autoFocus={closes > 0 && selected}
+              autoFocus={refocus?.id === id}
               onClick={() => vm.select(id)}
             >
               {label}
@@ -28,10 +27,7 @@ export function AnalysisTabs({ vm }: { vm: TailorViewModel }) {
               className="close"
               aria-label={`Cerrar el análisis de ${label}`}
               disabled={vm.state.busy !== null}
-              onClick={() => {
-                vm.close(id);
-                setCloses((n) => n + 1);
-              }}
+              onClick={() => vm.close(id)}
             >
               ✕
             </button>
