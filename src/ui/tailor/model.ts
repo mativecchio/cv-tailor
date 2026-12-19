@@ -140,7 +140,9 @@ export function describeError(e: unknown): UserError {
       message:
         e.kind === 'no-access'
           ? 'No puedo leer esta pestaña. Ve a la oferta, pulsa el icono de CV Tailor y vuelve a analizar.'
-          : 'La página no tiene texto legible. Si aún está cargando, espera y vuelve a analizar.',
+          : e.kind === 'tab-changed'
+            ? 'La pestaña del formulario leído se cerró o cambió de página. No he rellenado nada: vuelve a leer el formulario.'
+            : 'La página no tiene texto legible. Si aún está cargando, espera y vuelve a analizar.',
       opensSettings: false,
     };
   if (e instanceof LLMError)

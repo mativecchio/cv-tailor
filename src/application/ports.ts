@@ -3,7 +3,8 @@ import type { JobPosting, MasterProfile, RequirementMatch, TailoredCV } from '..
 
 export type PageReadErrorKind =
   | 'no-access' // página restringida (chrome://) o sin permiso sobre la pestaña
-  | 'empty';
+  | 'empty'
+  | 'tab-changed'; // the tab whose form was read was closed or navigated away
 
 export class PageReadError extends Error {
   override readonly name = 'PageReadError';
