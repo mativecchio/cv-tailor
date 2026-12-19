@@ -7,7 +7,7 @@ Extensión de Chrome (MV3) que adapta el CV a una oferta y, en fase 2, rellena f
 - **Spec-driven + TDD.** Cada criterio de `SPEC.md` se cierra con su test. Marca `[x]` al terminar.
 - **Hexagonal.** `src/domain` no importa nada de Chrome, del DOM ni del SDK del LLM. Todo lo externo pasa por `src/application/ports.ts`.
 - **UI con MVVM por feature** (`ui/<feature>/{View,ViewModel,model}`). Nada de refs para manipular el DOM en la UI propia; el estado manda.
-- **Anti-alucinación es innegociable.** Todo CV generado pasa por `guardTailoredCV` antes de mostrarse.
+- **Anti-alucinación es innegociable.** Todo CV generado pasa por `guardTailoredCV` antes de mostrarse, y toda respuesta redactada por `guardDraftedAnswers` (la misma regla, `src/domain/invention.ts`).
 - **Nunca** automatizar el submit de un formulario.
 - Si aparece una tecnología nueva en una oferta real, añádela a `src/domain/tech/aliases.ts` con su test en `test/normalizer.test.ts`.
 

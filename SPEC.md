@@ -112,6 +112,12 @@ host/
 - [x] Teamtailor: obligatorios marcados solo para lectores de pantalla; en las casillas con menú propio pulsa la opción visible para que se vea lo marcado. Probado en un formulario real.
 - [x] Aceptaciones legales (casilla suelta, o texto de aceptación, privacidad, términos, arbitraje, GDPR, tratamiento de datos…, en inglés, español o alemán, también una firma en un campo de texto): nunca se rellenan, proponen ni recuerdan; salen en «Rellénalos tú». El caso de uso las descarta aunque la UI las mande. Revisado con un agente independiente: una respuesta guardada aceptaría el acuerdo de otra empresa, y Ashby guarda cada valor al instante.
 - [x] Campos sin `id` ni `name` (la ubicación de Ashby): se encuentran por su `data-field-path` y se muestran como desplegable a elegir en la página, con la ubicación del perfil.
+- [x] «Redactar respuestas» (necesita la oferta analizada): una sola llamada al LLM redacta las preguntas abiertas elegibles (textarea vacío en la página, sin dato del perfil ni respuesta guardada, que no sea una aceptación legal), por los dos motores.
+- [x] Cada borrador pasa el guard anti-invención (la misma regla que el CV) antes de mostrarse; si no, la fila queda vacía con el motivo. Si el perfil no da para responder, la fila lo dice.
+- [x] Idioma de la pregunta (o el de la oferta si no se distingue); 3–5 frases, unas 120 palabras; nunca más largo que el maxlength del campo, y el panel avisa si tu edición lo pasa.
+- [x] Los borradores empiezan sin marcar y sin Recordar; una respuesta tardía no pisa lo que editaste y se descarta si se volvió a leer el formulario o se analizó otra oferta.
+- [x] Una respuesta guardada recuerda para qué empresa se escribió; si se propone en otra oferta y nombra a esa empresa, el panel avisa antes de rellenar y empieza sin marcar.
+- [x] «Necesita atención (N)» con anterior/siguiente: borradores sin revisar, obligatorios vacíos, preguntas que el LLM no redactó y campos que la página no aceptó.
 - [ ] Formularios dentro de iframes de otro dominio (`activeTab` solo da acceso a la página principal).
 
 Visto en ATS reales, con los envíos bloqueados:
@@ -131,7 +137,7 @@ La UI avisa de que algunos formularios suben el CV al adjuntarlo y de que alguno
 
 ## Fase 3
 
-- Preguntas abiertas ("Why us?") redactadas con el contexto de la oferta.
+- ~~Preguntas abiertas ("Why us?") redactadas con el contexto de la oferta.~~ Hecho en Fase 2 («Redactar respuestas»).
 - Historial y seguimiento de candidaturas.
 - Ampliar el catálogo de aliases con las ofertas reales que vayan saliendo.
 

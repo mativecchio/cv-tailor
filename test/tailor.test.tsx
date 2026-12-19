@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { cvLines } from '../src/adapters/pdf/cv-lines';
 import { ChromeStorage } from '../src/adapters/storage/chrome-storage';
@@ -32,8 +32,9 @@ const draft: TailoredCV = {
 
 import { ChromeSessionStore } from '../src/adapters/storage/chrome-session-store';
 import type { SavedWork } from '../src/ui/tailor/model';
+import { DraftOpenAnswers } from '../src/application/draft-open-answers';
 import { FillApplicationForm } from '../src/application/fill-application-form';
-import type { FillEntry, FillResult, FormField } from '../src/domain/form/model';
+import type { DraftedAnswer, FillEntry, FillResult, FormField, OpenQuestion } from '../src/domain/form/model';
 
 const FORM: FormField[] = [
   { key: 'id:first_name', label: 'First Name', kind: 'text', required: true, currentValue: '', autocomplete: 'given-name' },
@@ -96,11 +97,15 @@ function setup(
     storage,
     ...(debuggerBuild && { custom: { choose }, debuggerMode }),
   });
-  const deps = { storage, parseProfileJson, tailor, session, apply, ...(debuggerBuild && { debuggerMode }) };
+  const draftAnswers = vi.fn(async ({ questions }: { questions: OpenQuestion[] }): Promise<DraftedAnswer[]> =>
+    questions.map((q) => ({ key: q.key, answer: 'I built booking flows in ReactJS and TypeScript.' })),
+  );
+  const drafts = new DraftOpenAnswers({ llm: { draftAnswers } });
+  const deps = { storage, parseProfileJson, tailor, session, apply, drafts, ...(debuggerBuild && { debuggerMode }) };
   render(<App deps={deps} />);
   const user = userEvent.setup();
   const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }));
-  return { data, user, click, save, extractPosting, tailorCV, storage, deps, sessionData, scan, fill, choose };
+  return { data, user, click, save, extractPosting, tailorCV, storage, deps, sessionData, scan, fill, choose, draftAnswers };
 }
 const history = (data: Record<string, unknown>) =>
   Object.entries(data).filter(([k]) => k.startsWith('application:')).map(([, v]) => v as { cv: TailoredCV });
@@ -395,7 +400,7 @@ describe('Respuestas guardadas', () => {
     await user.click(within(await row('Do you need a visa?')).getByRole('checkbox', { name: 'Recordar' }));
     await click('Guardar respuestas');
     await screen.findByText(/1 respuesta guardada/);
-    expect(data.answers).toEqual([{ question: 'Do you need a visa?', answer: 'No' }]);
+    expect(data.answers).toEqual([{ question: 'Do you need a visa?', answer: 'No', company: 'Acme' }]);
     expect(fill).not.toHaveBeenCalled();
 
     await click('Volver a leer el formulario');
@@ -410,7 +415,7 @@ describe('Respuestas guardadas', () => {
     await user.click(within(await row('How did you hear about us?')).getByRole('checkbox', { name: 'Recordar' }));
     await click('Rellenar 2 campos');
     expect(fill.mock.calls[0]![0]).toContainEqual({ key: 'id:src', value: 'Referral' });
-    expect(data.answers).toEqual([{ question: 'How did you hear about us?', answer: 'Referral' }]);
+    expect(data.answers).toEqual([{ question: 'How did you hear about us?', answer: 'Referral', company: 'Acme' }]);
   });
 
   it('marca casillas de una pregunta, las rellena y las recuerda', async () => {
@@ -428,7 +433,7 @@ describe('Respuestas guardadas', () => {
     await click('Rellenar 1 campo');
     // En el orden de la página, no en el que se marcaron
     expect(fill.mock.calls[0]![0]).toEqual([{ key: 'name:langs', value: 'English\nFrench' }]);
-    expect(data.answers).toEqual([{ question: 'Language Skill(s)', answer: 'English\nFrench' }]);
+    expect(data.answers).toEqual([{ question: 'Language Skill(s)', answer: 'English\nFrench', company: 'Acme' }]);
 
     await click('Volver a leer el formulario');
     await vi.waitFor(async () =>
@@ -499,5 +504,196 @@ describe('Modo debugger', () => {
     await click('Rellenar 2 campos');
     expect(choose).toHaveBeenCalledWith([{ key: 'id:q2', value: 'No' }]);
     expect(within(await row('Do you need a visa?')).getByText('Rellenado')).not.toBeNull();
+  });
+});
+
+describe('Redactar respuestas', () => {
+  const row = (label: string) => screen.findByRole('group', { name: label });
+  const box = async (label: string) => within(await row(label)).getByRole('textbox') as HTMLTextAreaElement;
+  const checkbox = async (label: string, name: string) => within(await row(label)).getByRole('checkbox', { name }) as HTMLInputElement;
+  const draftButton = () => screen.findByRole('button', { name: 'Redactar respuestas' }) as Promise<HTMLButtonElement>;
+  const deferred = <T,>() => {
+    let resolve!: (v: T) => void;
+    let reject!: (e: unknown) => void;
+    const promise = new Promise<T>((res, rej) => ((resolve = res), (reject = rej)));
+    return { promise, resolve, reject };
+  };
+  const OPEN: FormField[] = [
+    { key: 'id:why', label: 'Why us?', kind: 'textarea', required: true, currentValue: '' },
+    { key: 'id:proud', label: 'What are you proud of?', kind: 'textarea', required: false, currentValue: '' },
+    { key: 'id:sign', label: 'Signature', kind: 'textarea', required: true, currentValue: '' },
+  ];
+  const ready = async (s: ReturnType<typeof setup>, form: FormField[] = OPEN) => {
+    s.scan.mockResolvedValue(form);
+    await s.click('Analizar oferta');
+    await s.click('Leer formulario');
+  };
+
+  it('sin analizar la oferta está desactivado y dice por qué', async () => {
+    const { click } = setup();
+    await click('Leer formulario');
+    expect((await draftButton()).disabled).toBe(true);
+    expect(screen.getByText('Analiza la oferta para redactar respuestas.')).not.toBeNull();
+  });
+
+  it('sin preguntas abiertas está desactivado y dice por qué', async () => {
+    const s = setup();
+    await ready(s, [FORM[0]!]);
+    expect((await draftButton()).disabled).toBe(true);
+    expect(screen.getByText('No hay preguntas abiertas que redactar.')).not.toBeNull();
+  });
+
+  it('redacta las preguntas abiertas en una llamada; nunca la firma; el borrador empieza sin marcar ni Recordar', async () => {
+    const s = setup();
+    await ready(s);
+    await s.click('Redactar respuestas');
+    await vi.waitFor(async () => expect((await box('Why us?')).value).toBe('I built booking flows in ReactJS and TypeScript.'));
+    expect(s.draftAnswers).toHaveBeenCalledTimes(1);
+    expect(s.draftAnswers.mock.calls[0]![0].questions.map((q) => q.key)).toEqual(['id:why', 'id:proud']);
+    expect((await checkbox('Why us?', 'Rellenar Why us?')).checked).toBe(false);
+    expect((await checkbox('Why us?', 'Recordar')).checked).toBe(false);
+    expect(within(await row('Why us?')).getByText(/^Borrador: revísalo antes de rellenar/)).not.toBeNull();
+    // La firma es una aceptación: ni se redacta ni se rellena
+    expect(screen.getByRole('list', { name: 'Rellénalos tú en el formulario' }).textContent).toContain('Signature');
+    expect(screen.getByRole('button', { name: 'Guardar respuestas' })).not.toBeNull();
+  });
+
+  it('si el perfil no da para responder, o el LLM se salta una, la fila lo dice', async () => {
+    const s = setup();
+    s.draftAnswers.mockResolvedValue([{ key: 'id:why', answer: null }]);
+    await ready(s);
+    await s.click('Redactar respuestas');
+    expect(within(await row('Why us?')).getByText(/^Tu perfil no tiene con qué responder esto/)).not.toBeNull();
+    expect(within(await row('What are you proud of?')).getByText(/^No se redactó esta pregunta/)).not.toBeNull();
+    expect((await box('Why us?')).value).toBe('');
+  });
+
+  it('descarta un borrador que inventa y muestra el otro', async () => {
+    const s = setup();
+    s.draftAnswers.mockResolvedValue([
+      { key: 'id:why', answer: 'I shipped Kotlin modules for years.' },
+      { key: 'id:proud', answer: 'I defined the MVVM-per-feature architecture for React Native apps.' },
+    ]);
+    await ready(s);
+    await s.click('Redactar respuestas');
+    expect(await within(await row('Why us?')).findByText('Descartado: mencionaba «Kotlin», que no está en tu perfil.')).not.toBeNull();
+    expect((await box('Why us?')).value).toBe('');
+    expect((await box('What are you proud of?')).value).toMatch(/MVVM-per-feature/);
+  });
+
+  it.each([
+    [new LLMError('cli-failed', 'sin sesión'), 'La CLI falló: sin sesión'],
+    [new LLMError('auth', '401'), 'Claude no acepta tu API key. Comprueba que sea correcta y siga activa.'],
+  ])('si el LLM falla (%s) lo dice y deja las filas como estaban', async (error, message) => {
+    const s = setup();
+    const reply = deferred<DraftedAnswer[]>();
+    s.draftAnswers.mockReturnValue(reply.promise);
+    await ready(s);
+    await s.click('Redactar respuestas');
+    await s.user.type(await box('Why us?'), 'mine');
+    reply.reject(error);
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    expect((await box('Why us?')).value).toBe('mine');
+    expect((await box('What are you proud of?')).value).toBe('');
+    expect((await draftButton()).disabled).toBe(false);
+  });
+
+  it('mientras redacta, Rellenar y Redactar están desactivados y lo que editas no se pisa', async () => {
+    const s = setup();
+    const reply = deferred<DraftedAnswer[]>();
+    s.draftAnswers.mockReturnValue(reply.promise);
+    await ready(s);
+    await s.click('Redactar respuestas');
+    await screen.findByText('Redactando respuestas. Puede tardar un minuto…');
+    expect((await draftButton()).disabled).toBe(true);
+    await s.user.type(await box('Why us?'), 'mine');
+    expect((screen.getByRole('button', { name: /^Rellenar/ }) as HTMLButtonElement).disabled).toBe(true);
+    reply.resolve([
+      { key: 'id:why', answer: 'I built booking flows in ReactJS.' },
+      { key: 'id:proud', answer: 'I set up CI/CD with GitHub Actions.' },
+    ]);
+    await vi.waitFor(async () => expect((await box('What are you proud of?')).value).toBe('I set up CI/CD with GitHub Actions.'));
+    expect((await box('Why us?')).value).toBe('mine');
+    expect((screen.getByRole('button', { name: /^Rellenar/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('volver a leer el formulario mientras redacta descarta el resultado', async () => {
+    const s = setup();
+    const reply = deferred<DraftedAnswer[]>();
+    s.draftAnswers.mockReturnValue(reply.promise);
+    await ready(s);
+    await s.click('Redactar respuestas');
+    await s.click('Volver a leer el formulario');
+    await vi.waitFor(() => expect(screen.queryByText(/Redactando respuestas/)).toBeNull());
+    expect((await draftButton()).disabled).toBe(false);
+    await act(async () => {
+      reply.resolve([{ key: 'id:why', answer: 'I built booking flows in ReactJS.' }]);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect((await box('Why us?')).value).toBe('');
+  });
+
+  it('analizar otra oferta mientras redacta descarta el resultado', async () => {
+    const s = setup();
+    const reply = deferred<DraftedAnswer[]>();
+    s.draftAnswers.mockReturnValue(reply.promise);
+    await ready(s);
+    await s.click('Redactar respuestas');
+    await s.click('Analizar otra oferta');
+    await vi.waitFor(() => expect(s.extractPosting).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(screen.queryByText(/Redactando respuestas/)).toBeNull());
+    await act(async () => {
+      reply.resolve([{ key: 'id:why', answer: 'I built booking flows in ReactJS.' }]);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect((await box('Why us?')).value).toBe('');
+  });
+
+  it('un borrador recordado se guarda con la empresa de la oferta', async () => {
+    const s = setup();
+    await ready(s, [OPEN[0]!]);
+    await s.click('Redactar respuestas');
+    await vi.waitFor(async () => expect((await box('Why us?')).value).not.toBe(''));
+    await s.user.click(await checkbox('Why us?', 'Rellenar Why us?'));
+    await s.user.click(await checkbox('Why us?', 'Recordar'));
+    await s.click('Rellenar 1 campo');
+    expect(s.data.answers).toEqual([{ question: 'Why us?', answer: 'I built booking flows in ReactJS and TypeScript.', company: 'Acme' }]);
+    expect(s.fill.mock.calls[0]![0]).toEqual([{ key: 'id:why', value: 'I built booking flows in ReactJS and TypeScript.' }]);
+  });
+
+  it('una respuesta guardada para otra empresa que la nombra avisa y empieza sin marcar', async () => {
+    const s = setup({}, { profile, answers: [{ question: 'Why us?', answer: 'I love Globex products.', company: 'Globex' }] });
+    await ready(s, [OPEN[0]!]);
+    expect(
+      within(await row('Why us?')).getByText('Esta respuesta se escribió para Globex y la nombra: revísala antes de rellenar.'),
+    ).not.toBeNull();
+    expect((await checkbox('Why us?', 'Rellenar Why us?')).checked).toBe(false);
+    await s.user.clear(await box('Why us?'));
+    await s.user.type(await box('Why us?'), 'I love Acme products.');
+    expect(within(await row('Why us?')).queryByText(/se escribió para Globex/)).toBeNull();
+  });
+
+  it('avisa si tu edición pasa del maxlength del campo', async () => {
+    const s = setup();
+    await ready(s, [{ ...OPEN[0]!, maxLength: 10 }]);
+    await s.user.type(await box('Why us?'), 'Twelve chars');
+    expect(within(await row('Why us?')).getByText('Tiene 12 caracteres; el campo admite 10.')).not.toBeNull();
+  });
+
+  it('«Necesita atención» cuenta lo pendiente y lleva de uno a otro', async () => {
+    const s = setup();
+    await ready(s, [FORM[0]!, OPEN[0]!, OPEN[1]!]);
+    await s.click('Redactar respuestas');
+    await vi.waitFor(() => expect(screen.getByText('Necesita atención (2)')).not.toBeNull());
+    const next = screen.getByRole('link', { name: 'Siguiente campo que necesita atención' });
+    expect(next.getAttribute('href')).toBe('#fila-1');
+    await s.user.click(next);
+    expect((await row('Why us?')).getAttribute('aria-current')).toBe('true');
+    expect(within(await row('Why us?')).getByText('Revisando este campo')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Siguiente campo que necesita atención' }).getAttribute('href')).toBe('#fila-2');
+    expect(screen.getByRole('link', { name: 'Campo anterior que necesita atención' }).getAttribute('href')).toBe('#fila-2');
+    // Revisar el borrador lo saca de la lista
+    await s.user.click(await checkbox('Why us?', 'Rellenar Why us?'));
+    expect(screen.getByText('Necesita atención (1)')).not.toBeNull();
   });
 });
