@@ -1,18 +1,22 @@
-import { LLMError, type LLMErrorKind, PageReadError, ProfileError, type SessionStorePort } from '../../application/ports';
-import type { Analysis, Review, TailorCvForPosting } from '../../application/tailor-cv-for-posting';
+import {
+  type ActiveTabPort,
+  type KeyedSessionStorePort,
+  LLMError,
+  type LLMErrorKind,
+  PageReadError,
+  ProfileError,
+} from '../../application/ports';
+import type { Review, TailorCvForPosting } from '../../application/tailor-cv-for-posting';
 import type { ScoredRequirement } from '../../domain/ats-scorer';
 import type { Rejection } from '../../domain/cv/tailored-cv-guard';
 import type { MasterProfile, Priority, RequirementMatch, TailoredCV } from '../../domain/model';
+import { type AnalysesState, MAX_ANALYSES, noAnalyses, type SavedAnalysis } from './analyses';
 
 export interface TailorDeps {
-  tailor: Pick<TailorCvForPosting, 'analyze' | 'rematch' | 'generate' | 'review' | 'download'>;
-  session: SessionStorePort<SavedWork>;
+  tailor: Pick<TailorCvForPosting, 'readPage' | 'analyze' | 'rematch' | 'generate' | 'review' | 'download'>;
+  analyses: KeyedSessionStorePort<SavedAnalysis>;
+  activeTab: ActiveTabPort;
 }
-
-/** Lo que se recupera al volver a abrir el panel. */
-export type SavedWork = Pick<TailorState, 'analysis' | 'draft'>;
-/** Súbelo si cambia la forma de SavedWork: lo guardado con otro formato se ignora. */
-export const SAVED_WORK_VERSION = 1;
 
 /** El CV como se edita: las skills son un texto y las experiencias siguen el orden del perfil. */
 export interface CvForm {
@@ -41,14 +45,21 @@ export interface UserError {
 export interface TailorState {
   /** Leyendo el trabajo guardado de la sesión anterior del panel. */
   restoring: boolean;
-  busy: Busy | null;
+  /** One operation per panel; `id` is the analysis it lands on, null while the offer is unknown. */
+  busy: { kind: Busy; id: string | null } | null;
+  /** Errors that belong to no analysis: the page could not be read, the cap, a new offer that failed. */
   error: UserError | null;
-  analysis: Analysis | null;
-  draft: Draft | null;
-  downloaded: { historySaved: boolean } | null;
+  analyses: AnalysesState;
 }
 
-export const initialState: TailorState = { restoring: true, busy: null, error: null, analysis: null, draft: null, downloaded: null };
+export const initialState: TailorState = { restoring: true, busy: null, error: null, analyses: noAnalyses };
+
+export const CAP_MESSAGE: UserError = {
+  message: `Tienes ${MAX_ANALYSES} análisis abiertos. Cierra uno para analizar otra oferta.`,
+  opensSettings: false,
+};
+
+export const workingOn = (label: string) => `Trabajando en ${label}…`;
 
 export const BUSY_LABEL: Record<Busy, string> = {
   analyzing: 'Leyendo la oferta…',

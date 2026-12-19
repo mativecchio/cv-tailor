@@ -4,6 +4,7 @@ import { BrowserDownloader } from '../../adapters/download/browser-downloader';
 import { CliLLM } from '../../adapters/llm/cli-llm';
 import { SelectedLLM } from '../../adapters/llm/selected-llm';
 import { StoredKeyLLM } from '../../adapters/llm/stored-key-llm';
+import { ChromeActiveTab } from '../../adapters/page/active-tab-watcher';
 import { DomPageReader } from '../../adapters/page/dom-page-reader';
 import { ChromeSessionStore } from '../../adapters/storage/chrome-session-store';
 import { ChromeStorage } from '../../adapters/storage/chrome-storage';
@@ -12,7 +13,7 @@ import type { PdfRendererPort } from '../../application/ports';
 import { DraftOpenAnswers } from '../../application/draft-open-answers';
 import { FillApplicationForm } from '../../application/fill-application-form';
 import { TailorCvForPosting } from '../../application/tailor-cv-for-posting';
-import { SAVED_WORK_VERSION, type SavedWork } from '../tailor/model';
+import { SAVED_ANALYSIS_VERSION, type SavedAnalysis } from '../tailor/analyses';
 
 const storage = new ChromeStorage();
 
@@ -52,5 +53,6 @@ export const dependencies = {
   }),
   drafts: new DraftOpenAnswers({ llm }),
   ...(debuggerMode && { debuggerMode }),
-  session: new ChromeSessionStore<SavedWork>('work', SAVED_WORK_VERSION),
+  analyses: new ChromeSessionStore<SavedAnalysis>('analysis:', SAVED_ANALYSIS_VERSION),
+  activeTab: new ChromeActiveTab(),
 };

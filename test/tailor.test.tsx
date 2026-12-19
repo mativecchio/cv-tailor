@@ -31,7 +31,8 @@ const draft: TailoredCV = {
 };
 
 import { ChromeSessionStore } from '../src/adapters/storage/chrome-session-store';
-import type { SavedWork } from '../src/ui/tailor/model';
+import { SAVED_ANALYSIS_VERSION, type SavedAnalysis } from '../src/ui/tailor/analyses';
+import { sessionArea } from './session-area';
 import { DraftOpenAnswers } from '../src/application/draft-open-answers';
 import { FillApplicationForm } from '../src/application/fill-application-form';
 import type { DraftedAnswer, FillEntry, FillResult, FormField, OpenQuestion } from '../src/domain/form/model';
@@ -51,7 +52,7 @@ function setup(
   overrides: Partial<TailorPorts> = {},
   data: Record<string, unknown> = { profile },
   sessionData: Record<string, unknown> = {},
-  { debuggerBuild = false }: { debuggerBuild?: boolean } = {},
+  { debuggerBuild = false, area = sessionArea(sessionData) }: { debuggerBuild?: boolean; area?: ReturnType<typeof sessionArea> } = {},
 ) {
   const storage = new ChromeStorage({
     get: async (key) => (key in data ? { [key]: data[key] } : {}),
@@ -67,19 +68,19 @@ function setup(
       return { pdf: new Blob([text]), text };
     },
   };
+  const page = { url: posting.url };
   const tailor = new TailorCvForPosting({
-    page: { readCurrentPage: async () => ({ url: posting.url, title: 't', text: 'x' }) },
+    page: { readCurrentPage: async () => ({ url: page.url, title: 't', text: 'x' }) },
     llm: { extractPosting, tailorCV },
     pdf: tailorPdf,
     storage,
     downloads: { save },
     ...overrides,
   });
-  const session = new ChromeSessionStore<SavedWork>('work', 1, {
-    get: async (key) => (key in sessionData ? { [key]: sessionData[key] } : {}),
-    set: async (items) => void Object.assign(sessionData, items),
-    remove: async (key) => void delete sessionData[key],
-  });
+  const analyses = new ChromeSessionStore<SavedAnalysis>('analysis:', SAVED_ANALYSIS_VERSION, area);
+  // The browser tab the panel sees: the test switches it with `showTab`.
+  let onUrl: (url: string) => void = () => {};
+  const activeTab = { watch: (cb: (url: string) => void) => ((onUrl = cb), () => (onUrl = () => {})) };
   const scan = vi.fn(async (): Promise<FormField[]> => FORM);
   const fill = vi.fn(async (entries: FillEntry[], resume: { key: string } | null): Promise<FillResult[]> => [
     ...entries.map((e) => ({ key: e.key, status: e.key === 'id:phone' ? ('rejected' as const) : ('filled' as const) })),
@@ -101,11 +102,12 @@ function setup(
     questions.map((q) => ({ key: q.key, answer: 'I built booking flows in ReactJS and TypeScript.' })),
   );
   const drafts = new DraftOpenAnswers({ llm: { draftAnswers } });
-  const deps = { storage, parseProfileJson, tailor, session, apply, drafts, ...(debuggerBuild && { debuggerMode }) };
-  render(<App deps={deps} />);
+  const deps = { storage, parseProfileJson, tailor, analyses, activeTab, apply, drafts, ...(debuggerBuild && { debuggerMode }) };
+  const view = render(<App deps={deps} />);
   const user = userEvent.setup();
   const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }));
-  return { data, user, click, save, extractPosting, tailorCV, storage, deps, sessionData, scan, fill, choose, draftAnswers };
+  const showTab = (url: string) => act(() => onUrl(url));
+  return { data, user, click, save, extractPosting, tailorCV, storage, deps, sessionData, area, page, showTab, view, scan, fill, choose, draftAnswers };
 }
 const history = (data: Record<string, unknown>) =>
   Object.entries(data).filter(([k]) => k.startsWith('application:')).map(([, v]) => v as { cv: TailoredCV });
@@ -296,7 +298,9 @@ describe('Cerrar y abrir el panel', () => {
     await click('Analizar oferta');
     await click('Generar CV');
     await user.type(await field('Titular'), ' X');
-    await vi.waitFor(async () => expect((await deps.session.load())?.draft?.form.headline).toBe('Senior Mobile Engineer X'));
+    await vi.waitFor(async () =>
+      expect((await deps.analyses.loadAll())[posting.url]?.draft?.form.headline).toBe('Senior Mobile Engineer X'),
+    );
     cleanup();
 
     render(<App deps={deps} />);
@@ -311,7 +315,7 @@ describe('Cerrar y abrir el panel', () => {
     const { click, deps } = setup();
     await click('Analizar oferta');
     await screen.findByRole('button', { name: 'Generar CV' });
-    await vi.waitFor(async () => expect(await deps.session.load()).not.toBeNull());
+    await vi.waitFor(async () => expect(await deps.analyses.loadAll()).toHaveProperty([posting.url]));
     cleanup();
     render(<App deps={deps} />);
     await screen.findByRole('button', { name: 'Generar CV' });
@@ -320,8 +324,230 @@ describe('Cerrar y abrir el panel', () => {
   it('si lo guardado no se puede leer, empieza de cero', async () => {
     const { deps } = setup();
     cleanup();
-    render(<App deps={{ ...deps, session: { ...deps.session, load: () => Promise.reject(new Error('x')), save: async () => {}, clear: async () => {} } }} />);
+    const failing = { loadAll: () => Promise.reject(new Error('x')), save: vi.fn(async () => {}), remove: vi.fn(async () => {}), watch: () => () => {} };
+    render(<App deps={{ ...deps, analyses: failing }} />);
     await screen.findByRole('button', { name: 'Analizar oferta' });
+    expect(failing.save).not.toHaveBeenCalled();
+    expect(failing.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe('Varios análisis', () => {
+  type Ctx = ReturnType<typeof setup>;
+  const offer = (n: number) => ({ ...posting, url: `https://jobs.example.com/${n}`, company: `Co${n}` });
+  const label = (o: JobPosting) => `${o.company} — ${o.title}`;
+  const tab = (o: JobPosting) => screen.findByRole('button', { name: label(o) });
+  async function analyse({ page, extractPosting, click }: Ctx, o: JobPosting, url = o.url) {
+    const calls = extractPosting.mock.calls.length;
+    page.url = url;
+    extractPosting.mockResolvedValueOnce(o);
+    await click('Analizar oferta');
+    await vi.waitFor(() => expect(extractPosting).toHaveBeenCalledTimes(calls + 1));
+    await tab(o);
+  }
+  const stored = (area: Ctx['area']) =>
+    Object.fromEntries(Object.entries(area.data).filter(([k]) => k.startsWith('analysis:'))) as Record<string, { value: SavedAnalysis }>;
+  const savedRecord = (o: JobPosting, n: number) => ({
+    version: SAVED_ANALYSIS_VERSION,
+    writer: 'other',
+    seq: 1,
+    value: { analysis: { posting: o, profile, matches: [], createdAt: `2026-12-19T10:00:${String(n).padStart(2, '0')}.000Z` }, draft: null, openedAt: `2026-12-19T10:00:${String(n).padStart(2, '0')}.000Z` },
+  });
+  const deferred = <T,>() => {
+    let resolve = (_: T) => {};
+    let reject = (_: unknown) => {};
+    const promise = new Promise<T>((res, rej) => ((resolve = res), (reject = rej)));
+    return { promise, resolve, reject };
+  };
+
+  it('each offer opens its own tab; the CV of the first one is still there', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await ctx.click('Generar CV');
+    await ctx.user.type(await field('Titular'), ' A');
+    await analyse(ctx, offer(2));
+    expect((await tab(offer(2))).getAttribute('aria-current')).toBe('true');
+    expect(screen.queryByLabelText('Titular')).toBeNull();
+    await ctx.user.click(await tab(offer(1)));
+    expect((await field('Titular')).value).toBe('Senior Mobile Engineer A');
+  });
+
+  it('analysing the same offer again redoes its tab and drops its CV', async () => {
+    let t = Date.parse('2026-12-19T10:00:00Z');
+    const ctx = setup({ now: () => new Date((t += 1000)) });
+    await analyse(ctx, offer(1));
+    await ctx.click('Generar CV');
+    await field('Titular');
+    const before = stored(ctx.area)[`analysis:${offer(1).url}`]!.value.analysis.createdAt;
+    await analyse(ctx, offer(1), `${offer(1).url}#apply`);
+    await screen.findByRole('button', { name: 'Generar CV' });
+    expect(screen.queryByLabelText('Titular')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Cerrar el análisis/ })).toHaveLength(1);
+    await vi.waitFor(() => expect(stored(ctx.area)[`analysis:${offer(1).url}`]!.value.analysis.createdAt).not.toBe(before));
+  });
+
+  it('another ?currentJobId= is another offer', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1), 'https://jobs.example.com/search?currentJobId=1');
+    await analyse(ctx, offer(2), 'https://jobs.example.com/search?currentJobId=2');
+    expect(Object.keys(stored(ctx.area))).toEqual([
+      'analysis:https://jobs.example.com/search?currentJobId=1',
+      'analysis:https://jobs.example.com/search?currentJobId=2',
+    ]);
+  });
+
+  it('with 10 open, a new offer is refused without calling Claude; a known one is still re-analysed', async () => {
+    const offers = Array.from({ length: 10 }, (_, i) => offer(i));
+    const ctx = setup({}, undefined, Object.fromEntries(offers.map((o, i) => [`analysis:${o.url}`, savedRecord(o, i)])));
+    await tab(offers[9]!);
+    ctx.page.url = offer(99).url;
+    await ctx.click('Analizar oferta');
+    expect((await screen.findByRole('alert')).textContent).toContain('Tienes 10 análisis abiertos');
+    expect(ctx.extractPosting).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('button', { name: /^Cerrar el análisis/ })).toHaveLength(10);
+    await analyse(ctx, offers[3]!);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('✕ deletes only that analysis; opening the panel deletes nothing, old saved work included', async () => {
+    const legacy = { version: 1, value: { analysis: null, draft: null } };
+    const ctx = setup({}, undefined, { work: legacy, [`analysis:${offer(1).url}`]: savedRecord(offer(1), 1), [`analysis:${offer(2).url}`]: savedRecord(offer(2), 2) });
+    await tab(offer(2));
+    await ctx.area.delivered();
+    expect(Object.keys(ctx.area.data)).toHaveLength(3);
+    await ctx.click(`Cerrar el análisis de ${label(offer(1))}`);
+    await vi.waitFor(() => expect(Object.keys(ctx.area.data)).toEqual(['work', `analysis:${offer(2).url}`]));
+    expect(ctx.area.data.work).toBe(legacy);
+    cleanup();
+    render(<App deps={ctx.deps} />);
+    await tab(offer(2));
+    expect(screen.queryByRole('button', { name: label(offer(1)) })).toBeNull();
+  });
+
+  it('editing one analysis leaves the other one’s stored value as it was', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await analyse(ctx, offer(2));
+    await ctx.click('Generar CV');
+    await vi.waitFor(() => expect(stored(ctx.area)[`analysis:${offer(2).url}`]!.value.draft).not.toBeNull());
+    const first = JSON.stringify(ctx.area.data[`analysis:${offer(1).url}`]);
+    await ctx.user.type(await field('Titular'), ' B');
+    await vi.waitFor(() => expect(stored(ctx.area)[`analysis:${offer(2).url}`]!.value.draft?.form.headline).toBe('Senior Mobile Engineer B'));
+    expect(JSON.stringify(ctx.area.data[`analysis:${offer(1).url}`])).toBe(first);
+  });
+
+  it('switching browser tab selects that offer’s analysis; an unknown page keeps the selection', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await analyse(ctx, offer(2));
+    await ctx.showTab(`${offer(1).url}#top`);
+    expect((await tab(offer(1))).getAttribute('aria-current')).toBe('true');
+    await ctx.showTab('https://mail.example.com/');
+    expect((await tab(offer(1))).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('on open, selects the analysis of the active tab even if its URL came first', async () => {
+    const ctx = setup({}, undefined, { [`analysis:${offer(1).url}`]: savedRecord(offer(1), 1), [`analysis:${offer(2).url}`]: savedRecord(offer(2), 2) });
+    await tab(offer(2));
+    cleanup();
+    const view = render(<App deps={{ ...ctx.deps, activeTab: { watch: (cb) => (cb(offer(1).url), () => {}) } }} />);
+    expect((await within(view.container).findByRole('button', { name: label(offer(1)) })).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('a CV still being written lands on its offer while another one is shown; meanwhile nothing else runs or closes', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await analyse(ctx, offer(2));
+    await ctx.user.click(await tab(offer(1)));
+    const writing = deferred<TailoredCV>();
+    ctx.tailorCV.mockReturnValueOnce(writing.promise);
+    await ctx.click('Generar CV');
+    await ctx.showTab(offer(2).url);
+    expect((await screen.findByRole('status')).textContent).toBe(`Trabajando en ${label(offer(1))}…`);
+    expect(screen.getByRole('button', { name: 'Analizar oferta' }).matches(':disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: `Cerrar el análisis de ${label(offer(2))}` }).matches(':disabled')).toBe(true);
+    writing.resolve(draft);
+    await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(screen.queryByLabelText('Titular')).toBeNull();
+    await ctx.user.click(await tab(offer(1)));
+    await field('Titular');
+  });
+
+  it('a CV for an analysis another window closed meanwhile is dropped, not recreated', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    const writing = deferred<TailoredCV>();
+    ctx.tailorCV.mockReturnValueOnce(writing.promise);
+    await ctx.click('Generar CV');
+    await new ChromeSessionStore('analysis:', SAVED_ANALYSIS_VERSION, ctx.area, 'other').remove(offer(1).url);
+    await act(() => ctx.area.delivered());
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: label(offer(1)) })).toBeNull());
+    writing.resolve(draft);
+    await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    await act(() => ctx.area.delivered());
+    expect(stored(ctx.area)).toEqual({});
+    expect(screen.queryByRole('button', { name: label(offer(1)) })).toBeNull();
+  });
+
+  it('two windows: an edit in one shows in the other, which does not write it back', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await ctx.click('Generar CV');
+    await field('Titular');
+    const other = render(<App deps={{ ...ctx.deps, analyses: new ChromeSessionStore<SavedAnalysis>('analysis:', SAVED_ANALYSIS_VERSION, ctx.area) }} />);
+    // Each panel is its own page in Chrome; here both share one document, so ids repeat.
+    const headline = (c: HTMLElement) => c.querySelector<HTMLTextAreaElement>('textarea[id="cv-headline"]');
+    await vi.waitFor(() => expect(headline(other.container)).not.toBeNull());
+    await ctx.user.type(headline(ctx.view.container)!, ' X');
+    await act(() => ctx.area.delivered());
+    await vi.waitFor(() => expect(headline(other.container)!.value).toBe('Senior Mobile Engineer X'));
+    const set = vi.spyOn(ctx.area, 'set');
+    await act(() => ctx.area.delivered());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('a new offer that fails opens no tab; a re-analysis that fails keeps the analysis and its CV', async () => {
+    const ctx = setup();
+    ctx.extractPosting.mockRejectedValueOnce(new LLMError('unavailable', ''));
+    await ctx.click('Analizar oferta');
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: /^Cerrar el análisis/ })).toBeNull();
+    await analyse(ctx, offer(1));
+    await ctx.click('Generar CV');
+    await field('Titular');
+    ctx.extractPosting.mockRejectedValueOnce(new LLMError('unavailable', ''));
+    await ctx.click('Analizar oferta');
+    await screen.findByRole('alert');
+    expect((await field('Titular')).value).toBe('Senior Mobile Engineer');
+  });
+
+  it('an error shows on the analysis it belongs to, not on the one selected', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await analyse(ctx, offer(2));
+    await ctx.user.click(await tab(offer(1)));
+    const writing = deferred<TailoredCV>();
+    ctx.tailorCV.mockReturnValueOnce(writing.promise);
+    await ctx.click('Generar CV');
+    await ctx.user.click(await tab(offer(2)));
+    writing.reject(new LLMError('unavailable', ''));
+    await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    await ctx.user.click(await tab(offer(1)));
+    await screen.findByRole('alert');
+  });
+
+  it('Fill attaches the CV of the selected analysis', async () => {
+    const ctx = setup();
+    await analyse(ctx, offer(1));
+    await ctx.click('Generar CV');
+    await analyse(ctx, offer(2));
+    await ctx.click('Generar CV');
+    await field('Titular');
+    await ctx.click('Leer formulario');
+    await ctx.click(/^Rellenar \d+ campos?$/);
+    expect(ctx.fill.mock.calls[0]![1]).toMatchObject({ key: 'id:resume', name: 'CV_Mati_Co2.pdf' });
   });
 });
 
@@ -639,7 +865,8 @@ describe('Redactar respuestas', () => {
     s.draftAnswers.mockReturnValue(reply.promise);
     await ready(s);
     await s.click('Redactar respuestas');
-    await s.click('Analizar otra oferta');
+    // The same offer again: its analysis keeps its id, with a new createdAt.
+    await s.click('Analizar oferta');
     await vi.waitFor(() => expect(s.extractPosting).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(screen.queryByText(/Redactando respuestas/)).toBeNull());
     await act(async () => {

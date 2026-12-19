@@ -12,7 +12,7 @@ export function App({ deps }: { deps: SettingsDeps & TailorDeps & ApplyDeps }) {
   const [inSettings, setInSettings] = useState(false);
   const tailor = useTailorViewModel(deps);
 
-  const { analysis, draft } = tailor.state;
+  const { analysis, draft } = tailor.current;
   const closeSettings = () => {
     setInSettings(false);
     void tailor.refreshProfile();
@@ -35,7 +35,14 @@ export function App({ deps }: { deps: SettingsDeps & TailorDeps & ApplyDeps }) {
       ) : (
         <>
           <TailorView vm={tailor} onOpenSettings={() => setInSettings(true)} />
-          {!tailor.state.restoring && <ApplyView deps={deps} context={{ analysis, cv: draft && toCv(draft.base, draft.form) }} />}
+          {/* Keyed by the analysis: switching offers never carries the rows read for another one. */}
+          {!tailor.state.restoring && (
+            <ApplyView
+              key={tailor.selectedId ?? 'none'}
+              deps={deps}
+              context={{ analysis, cv: draft && toCv(draft.base, draft.form) }}
+            />
+          )}
         </>
       )}
     </main>

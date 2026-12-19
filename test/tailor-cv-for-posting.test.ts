@@ -1,4 +1,4 @@
-import { ProfileError } from '../src/application/ports';
+import { PageReadError, ProfileError } from '../src/application/ports';
 import { type TailorPorts, TailorCvForPosting } from '../src/application/tailor-cv-for-posting';
 import { cvLines } from '../src/adapters/pdf/cv-lines';
 import type { MasterProfile, TailoredCV } from '../src/domain/model';
@@ -56,6 +56,20 @@ describe('analyze', () => {
     });
     await expect(tailor.analyze()).rejects.toBeInstanceOf(ProfileError);
     expect(ports.llm.extractPosting).not.toHaveBeenCalled();
+  });
+
+  it('analyses a page already read without reading it again', async () => {
+    const { ports, tailor } = setup();
+    const page = await tailor.readPage();
+    expect(page.url).toBe(posting.url);
+    await tailor.analyze(page);
+    expect(ports.page.readCurrentPage).toHaveBeenCalledTimes(1);
+    expect(ports.llm.extractPosting).toHaveBeenCalledWith(page);
+  });
+
+  it('readPage passes on why the page cannot be read', async () => {
+    const { tailor } = setup({ page: { readCurrentPage: () => Promise.reject(new PageReadError('no-access', 'x')) } });
+    await expect(tailor.readPage()).rejects.toBeInstanceOf(PageReadError);
   });
 });
 

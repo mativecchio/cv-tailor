@@ -27,14 +27,6 @@ tell the open-question-answers session before it lands so its rebase is easy. UI
 Spanish: translating the product or adding i18n is a separate feature. Closed when no Spanish
 comment or test name is left and the checks pass.
 
-### CVT-4 — Fill the tab that was read, not whichever is active
-
-**Status:** in progress · **Horizon:** now · **Lane:** foundation
-**Depends on:** — · **Needs you:** —
-**Area:** form · **Opened:** 2026-12-19
-
-`src/adapters/page/active-tab.ts:3` and `attachToActiveTab` (`src/adapters/form/debugger-chooser.ts:10`) query the active tab on every call. Read the form on tab A, switch to tab B where the icon was already clicked, press Fill: the approved values and the CV go into B's form (`id:first_name`, `id:email` match on most ATS). Keep the tabId from the scan and use it in fill and in the debugger; refuse with a clear error if the tab is gone or its URL changed. To be done in its own session.
-
 ### CVT-5 — Debugger mode: check what is under the point before a real click
 
 **Status:** ready · **Horizon:** now · **Lane:** foundation
@@ -123,7 +115,16 @@ The panel gets a "Needs attention" counter with next/previous in QUICK-20261219-
 
 QUICK-20261219-open-question-answers drafts every open question in one call. A per-row "Regenerate" would redraft one answer without touching the others. It brings a second late-answer case: a result for one row arriving while another is being edited. Same guard and same rules: start unselected, never overwrite a row the user edited.
 
+### CVT-14 — Several analyses in the side panel, each tied to one offer
+
+**Status:** in progress · **Horizon:** now · **Lane:** product
+**Depends on:** CVT-4 (done) · **Needs you:** —
+**Area:** sidepanel · **Opened:** 2026-12-19
+
+The panel holds one analysis and one CV: analysing a second offer loses the first, and it is not clear which offer the CV belongs to. Keep one panel per window and give it a tab per analysis, each tied to one offer (URL without the fragment) and saved under its own key in session storage, so no two writers share one CV. Analizar oferta opens a tab for a new offer and re-analyses a known one in place; at 10 open analyses a new offer is refused; only closing a tab deletes an analysis; switching browser tab selects the matching analysis; Fill uses the selected CV; one operation at a time per panel. Decided 2026-12-19, rejecting one panel per browser tab with a shared CV (several writers on one key). Closed when two offers keep separate analyses side by side, none is overwritten or deleted by another, and Fill uses the selected one.
+
 ## Done
 
 | Item | Closed | Commit |
 |---|---|---|
+| CVT-4 — Fill the tab that was read, not whichever is active | 2026-12-19 | 1924dca |

@@ -55,12 +55,23 @@ export interface PdfRendererPort {
   render(cv: TailoredCV, profile: MasterProfile): Promise<{ pdf: Blob; text: string }>;
 }
 
-/** Trabajo en curso que debe sobrevivir a cerrar el panel, no al navegador. */
-export interface SessionStorePort<T> {
-  /** null si no hay nada guardado o es de un formato anterior. */
-  load(): Promise<T | null>;
-  save(value: T): Promise<void>;
-  clear(): Promise<void>;
+/**
+ * Work that survives closing the panel, not the browser: one entry per id, so a write to one
+ * entry never touches another. Other windows' panels write the same entries.
+ */
+export interface KeyedSessionStorePort<T> {
+  /** Entries of another format are left out. */
+  loadAll(): Promise<Record<string, T>>;
+  save(id: string, value: T): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** Reports what other panels change (`null` when they remove it). Returns the unsubscribe. */
+  watch(onChange: (id: string, value: T | null) => void): () => void;
+}
+
+/** The URL of the active tab of the panel's window, when the browser lets the extension see it. */
+export interface ActiveTabPort {
+  /** Returns the unsubscribe. */
+  watch(onUrl: (url: string) => void): () => void;
 }
 
 /** Formulario de candidatura de la pestaña activa. Si no puede entrar, lanza PageReadError. */

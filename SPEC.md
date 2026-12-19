@@ -78,7 +78,8 @@ host/
 - [x] La descarga usa siempre el texto que hay en pantalla y guarda esa versión en el historial (una entrada por análisis).
 - [x] Si una edición menciona algo que el perfil no respalda, avisa pero no la borra.
 - [x] Al volver de Ajustes se recalculan requisitos y score con el perfil nuevo, sin llamar al LLM.
-- [x] Cerrar y volver a abrir el panel conserva el análisis y el CV con tus cambios (`chrome.storage.session`: se borra al cerrar el navegador).
+- [x] Cerrar y volver a abrir el panel conserva los análisis y sus CV con tus cambios (`chrome.storage.session`: se borra al cerrar el navegador).
+- [x] Varios análisis a la vez, uno por oferta (su URL sin `#fragmento`), en pestañas dentro del panel: cada uno se guarda aparte, analizar otra oferta abre otro, la misma oferta se vuelve a analizar en su pestaña, hasta 10 abiertos, solo ✕ borra uno, al cambiar de pestaña del navegador se selecciona el de esa oferta si Chrome deja ver su URL, y Rellenar adjunta el CV del análisis seleccionado. Una operación a la vez por panel; su respuesta va al análisis que la lanzó. Varias ventanas: gana la última escritura.
 - [x] Motor por CLI (por defecto): la extensión pide el JSON a Claude Code en este ordenador a través de un conector de native messaging. Es la única CLI soportada por ahora: el conector rechaza cualquier otra, porque solo en Claude Code se ha comprobado que corre aislada. Sin API key. Misma validación (zod + `guardTailoredCV`). El comando lo fija `~/.config/cv-tailor/config.json`, nunca la extensión; la CLI corre sin herramientas, MCP, hooks ni settings de usuario (sin `~/.claude/CLAUDE.md`), con el prompt por stdin y en una carpeta temporal vacía. Probado con la oferta real de ERNI.
 - [x] La API de Claude sigue disponible en Ajustes, marcada como en construcción (sin probar con una oferta real).
 - [ ] Opcional: exportar `.docx`.

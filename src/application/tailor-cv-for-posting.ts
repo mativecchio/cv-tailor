@@ -15,6 +15,8 @@ export interface TailorPorts {
   now?: () => Date;
 }
 
+type Page = Awaited<ReturnType<PageReaderPort['readCurrentPage']>>;
+
 /** Oferta cruzada con el perfil. Los pasos siguientes usan este perfil, no el que haya guardado después. */
 export interface Analysis {
   posting: JobPosting;
@@ -44,9 +46,15 @@ export class TailorCvForPosting {
     private readonly normalizer = new TechNormalizer(),
   ) {}
 
-  async analyze(): Promise<Analysis> {
+  /** Reads the active tab, so the caller can tell which offer it is before spending an LLM call. */
+  readPage(): Promise<Page> {
+    return this.ports.page.readCurrentPage();
+  }
+
+  /** Analyses `page` if it was already read, else reads the active tab. */
+  async analyze(page?: Page): Promise<Analysis> {
     const profile = await this.ports.storage.loadProfile();
-    const posting = await this.ports.llm.extractPosting(await this.ports.page.readCurrentPage());
+    const posting = await this.ports.llm.extractPosting(page ?? (await this.ports.page.readCurrentPage()));
     const createdAt = (this.ports.now?.() ?? new Date()).toISOString();
     return { posting, profile, createdAt, matches: matchRequirements(posting, profile, this.normalizer) };
   }

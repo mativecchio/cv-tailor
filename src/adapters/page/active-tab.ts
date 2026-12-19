@@ -1,4 +1,5 @@
 import { PageReadError } from '../../application/ports';
+import { offerId } from '../../domain/offer';
 
 /** Ejecuta `func` dentro de la pestaña activa. Requiere `activeTab` (clic en el icono) y `scripting`. */
 export async function runInActiveTab<A extends unknown[], R>(func: (...args: A) => R, args: A): Promise<Awaited<R>> {
@@ -19,7 +20,7 @@ export type TabsApi = {
   get(tabId: number): Promise<{ id?: number; url?: string }>;
 };
 
-const withoutFragment = (url: string | undefined) => url?.split('#')[0];
+const withoutFragment = (url: string | undefined) => (url === undefined ? undefined : offerId(url));
 
 /**
  * The tab whose form was read. Filling and the debugger act on it, never on whichever tab is

@@ -1,8 +1,8 @@
 import type { Analysis } from '../../application/tailor-cv-for-posting';
 import type { Rejection } from '../../domain/cv/tailored-cv-guard';
 import type { MasterProfile, RequirementMatch } from '../../domain/model';
+import { AnalysisTabs } from './AnalysisTabs';
 import {
-  BUSY_LABEL,
   type CvForm,
   describeRejection,
   type Draft,
@@ -13,58 +13,67 @@ import {
 import type { TailorViewModel } from './useTailorViewModel';
 
 export function TailorView({ vm, onOpenSettings }: { vm: TailorViewModel; onOpenSettings: () => void }) {
-  const { restoring, busy, error, analysis, draft, downloaded } = vm.state;
+  const { restoring, busy } = vm.state;
+  const { error, analysis, draft, downloaded } = vm.current;
   if (restoring) return <p>Cargando…</p>;
   return (
-    <fieldset className="plain" disabled={busy !== null}>
-      <button type="button" className={analysis ? undefined : 'primary'} onClick={() => void vm.analyze()}>
-        {analysis ? 'Analizar otra oferta' : 'Analizar oferta'}
-      </button>
-      {draft && <p className="hint">Al analizar otra oferta se descarta este CV.</p>}
-      {!analysis && !busy && <p className="hint">Abre una oferta, pulsa el icono de CV Tailor y analízala.</p>}
-
-      {analysis && <AnalysisSection analysis={analysis} />}
-      {vm.canGenerate && (
-        <>
-          <button type="button" className={draft ? undefined : 'primary'} onClick={() => void vm.generate()}>
-            {draft ? 'Volver a generar' : 'Generar CV'}
-          </button>
-          {draft && <p className="hint">Al volver a generar se pierden tus cambios.</p>}
-        </>
-      )}
-
-      {analysis && draft && (
-        <>
-          <RejectionList title="Descartado" hint="No está respaldado por tu perfil, así que no aparece en el CV." items={draft.rejected} profile={analysis.profile} />
-          <CvEditor form={draft.form} profile={analysis.profile} vm={vm} />
-          <ScoreSection draft={draft} stale={vm.scoreIsStale} profile={analysis.profile} onUpdate={() => void vm.updateScore()} />
-          <button type="button" className="primary" onClick={() => void vm.download()}>
-            Descargar PDF
-          </button>
-        </>
-      )}
-
-      <div className="feedback">
-        {busy && <p role="status">{BUSY_LABEL[busy]}</p>}
-        {downloaded && (
-          <p role="status">
-            {downloaded.historySaved
-              ? 'CV descargado y guardado en el historial.'
-              : 'CV descargado, pero no se pudo guardar en el historial.'}
+    <>
+      <AnalysisTabs vm={vm} />
+      <fieldset className="plain" disabled={busy !== null}>
+        <button type="button" className={analysis ? undefined : 'primary'} onClick={() => void vm.analyze()}>
+          Analizar oferta
+        </button>
+        {analysis && (
+          <p className="hint">
+            Analiza la pestaña activa: otra oferta se abre en un análisis nuevo; esta misma se vuelve a analizar
+            {draft ? ' y se descarta este CV' : ''}.
           </p>
         )}
-        {error && (
-          <div role="alert">
-            <p>{error.message}</p>
-            {error.opensSettings && (
-              <button type="button" onClick={onOpenSettings}>
-                Abrir Ajustes
-              </button>
-            )}
-          </div>
+        {!analysis && !busy && <p className="hint">Abre una oferta, pulsa el icono de CV Tailor y analízala.</p>}
+
+        {analysis && <AnalysisSection analysis={analysis} />}
+        {vm.canGenerate && (
+          <>
+            <button type="button" className={draft ? undefined : 'primary'} onClick={() => void vm.generate()}>
+              {draft ? 'Volver a generar' : 'Generar CV'}
+            </button>
+            {draft && <p className="hint">Al volver a generar se pierden tus cambios.</p>}
+          </>
         )}
-      </div>
-    </fieldset>
+
+        {analysis && draft && (
+          <>
+            <RejectionList title="Descartado" hint="No está respaldado por tu perfil, así que no aparece en el CV." items={draft.rejected} profile={analysis.profile} />
+            <CvEditor form={draft.form} profile={analysis.profile} vm={vm} />
+            <ScoreSection draft={draft} stale={vm.scoreIsStale} profile={analysis.profile} onUpdate={() => void vm.updateScore()} />
+            <button type="button" className="primary" onClick={() => void vm.download()}>
+              Descargar PDF
+            </button>
+          </>
+        )}
+
+        <div className="feedback">
+          {vm.busyLabel && <p role="status">{vm.busyLabel}</p>}
+          {downloaded && (
+            <p role="status">
+              {downloaded.historySaved
+                ? 'CV descargado y guardado en el historial.'
+                : 'CV descargado, pero no se pudo guardar en el historial.'}
+            </p>
+          )}
+          {error && (
+            <div role="alert">
+              <p>{error.message}</p>
+              {error.opensSettings && (
+                <button type="button" onClick={onOpenSettings}>
+                  Abrir Ajustes
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </fieldset>
+    </>
   );
 }
 
