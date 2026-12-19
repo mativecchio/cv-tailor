@@ -28,6 +28,6 @@ Fase 2 en curso: texto, CV adjunto, selects, botones de opción, botones Sí/No,
 Antes de publicar en GitHub:
 
 1. Probar con 2-3 ofertas reales (hecho con ERNI y Claude Code; la API, sin probar). Cada fallo se cierra con su test.
-2. Añadir `LICENSE` (MIT).
+2. ~~Añadir `LICENSE` (MIT).~~ Hecho.
 3. Revisar el README.
 4. Crear el repo y hacer push. El nombre y si es público o privado los decide Matias; nada de push sin su confirmación.

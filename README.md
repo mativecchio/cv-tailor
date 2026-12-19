@@ -1,6 +1,22 @@
 # CV Tailor
 
-Extensión de Chrome (MV3) que adapta tu CV a una oferta de empleo. Las reglas y el alcance están en [SPEC.md](SPEC.md).
+> **English summary.** A Chrome (MV3) extension that tailors your CV to the job posting you have open, and then
+> helps you fill in the application form. It never invents experience: every generated CV goes through a guard
+> that drops anything your profile does not back up. It never submits a form: it fills only the fields you approve,
+> and legal acknowledgements are always left to you.
+>
+> - **Tailoring:** reads the posting, matches its requirements against your profile, generates a tailored CV with
+>   an LLM and scores it like an ATS would. Runs on your own Claude Code subscription through a local connector
+>   (Chrome native messaging); the Claude API is also supported.
+> - **Applying:** reads the application form and proposes values from your profile and saved answers. Tested on
+>   real Greenhouse, Lever, Ashby, Workable and Teamtailor forms.
+> - **How it is built:** TypeScript, React, Vite; hexagonal architecture (the domain knows nothing about Chrome,
+>   the DOM or the LLM), MVVM per UI feature, spec-driven development with TDD (200+ tests, every acceptance
+>   criterion in [SPEC.md](SPEC.md) closed by a test).
+>
+> Documentation and code comments are in Spanish.
+
+Extensión de Chrome (MV3) que adapta tu CV a una oferta de empleo y te ayuda a rellenar el formulario de candidatura. No inventa experiencia y nunca envía el formulario. Las reglas y el alcance están en [SPEC.md](SPEC.md).
 
 ## Instalación
 
@@ -41,13 +57,14 @@ Con el formulario abierto en la misma pestaña, pulsa **Leer formulario** en la 
 
 - Propone nombre, apellidos, email, teléfono, LinkedIn, GitHub y ciudad desde tu perfil, y adjunta el CV con tus cambios.
 - Solo rellena las filas que marques. Si un campo ya tiene valor en la página, no viene marcado.
-- Las preguntas abiertas quedan vacías para que las escribas tú. Los `<select>` y botones de opción se rellenan con la opción que elijas en el panel.
+- Las preguntas abiertas quedan vacías para que las escribas tú. Los `<select>`, botones de opción, botones Sí/No y grupos de casillas se rellenan con lo que elijas en el panel.
+- Las aceptaciones legales (política de privacidad, términos, arbitraje…) nunca se rellenan ni se recuerdan: las marcas tú después de leerlas.
 - Los desplegables propios de Greenhouse no se pueden rellenar desde la extensión (solo responden a eventos reales del usuario): el panel te muestra tu respuesta para que la elijas tú en la página.
-- **Modo debugger (opcional):** la versión `dist-debugger` (`npm run build:debugger`) sí puede elegir en esos desplegables. Pide el permiso `debugger` porque son desplegables que solo responden a clics reales, y Chrome no deja pedir ese permiso más tarde. Chrome avisa al instalarla y muestra «CV Tailor está depurando este navegador» mientras elige. Viene apagado: actívalo en Ajustes. Apagado, los eliges tú.
+- **Modo debugger (opcional):** la versión `dist-debugger` (`npm run build:debugger`) sí puede elegir en esos desplegables. Pide el permiso `debugger` porque son desplegables que solo responden a clics reales, y Chrome no deja pedir ese permiso más tarde. Chrome avisa al instalarla y muestra «CV Tailor está depurando este navegador» mientras elige. Viene apagado: actívalo en Ajustes. Apagado, los eliges tú. Comparte ID con la versión normal: carga solo una de las dos.
 - Marca **Recordar para otras ofertas** y la respuesta se propondrá cuando otra oferta haga la misma pregunta. Se ven y se borran en Ajustes.
 - **Nunca envía el formulario.** Revísalo y pulsa enviar tú.
 
-Probado en Greenhouse (`job-boards.greenhouse.io`) y Lever (`jobs.lever.co`). Los dos suben el CV a sus servidores en cuanto se adjunta, antes de que envíes la candidatura.
+Probado en formularios reales de Greenhouse, Lever, Ashby, Workable y Teamtailor. Varios suben el CV a sus servidores en cuanto se adjunta, y Ashby guarda cada respuesta al cambiarla, antes de que envíes la candidatura.
 
 ## Comandos
 
