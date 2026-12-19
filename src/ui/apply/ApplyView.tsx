@@ -10,8 +10,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function ApplyView({ deps, context }: { deps: ApplyDeps; context: ApplyContext }) {
   const vm = useApplyViewModel(deps, context);
   const { busy, error, rows, results, savedCount } = vm.state;
-  const { profile, posting } = context.analysis;
-  const fileName = cvFileName(profile.name, posting.company);
+  const { analysis } = context;
+  const fileName = analysis ? cvFileName(analysis.profile.name, analysis.posting.company) : '';
   const fillCount = vm.toFill.length;
 
   return (

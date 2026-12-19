@@ -1,9 +1,9 @@
-import type { AnswersPort, ApiKeyPort, DebuggerModePort, StoragePort } from '../../application/ports';
+import type { AnswersPort, ApiKeyPort, DebuggerModePort, LlmEngine, LlmEnginePort, StoragePort } from '../../application/ports';
 import type { SavedAnswer } from '../../domain/form/model';
 import type { MasterProfile } from '../../domain/model';
 
 export interface SettingsDeps {
-  storage: Pick<StoragePort, 'loadProfile' | 'saveProfile'> & ApiKeyPort & Pick<AnswersPort, 'loadAnswers' | 'deleteAnswer'>;
+  storage: Pick<StoragePort, 'loadProfile' | 'saveProfile'> & ApiKeyPort & LlmEnginePort & Pick<AnswersPort, 'loadAnswers' | 'deleteAnswer'>;
   /** Lanza ProfileError si el archivo no es válido. */
   parseProfileJson(json: string): MasterProfile;
   /** Solo en la versión con permiso `debugger`. */
@@ -12,6 +12,7 @@ export interface SettingsDeps {
 
 export interface SettingsState {
   loading: boolean;
+  llmEngine: LlmEngine;
   hasApiKey: boolean;
   keyDraft: string;
   keyError: string | null;
@@ -26,6 +27,7 @@ export interface SettingsState {
 
 export const initialState: SettingsState = {
   loading: true,
+  llmEngine: 'cli',
   hasApiKey: false,
   keyDraft: '',
   keyError: null,

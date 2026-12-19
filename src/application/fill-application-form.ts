@@ -2,7 +2,7 @@ import { cvFileName } from '../domain/cv/cv-file-name';
 import type { FieldProposal, FillEntry, FillResult, SavedAnswer } from '../domain/form/model';
 import { proposeFill } from '../domain/form/propose-fill';
 import type { MasterProfile, TailoredCV } from '../domain/model';
-import type { AnswersPort, CustomFieldPort, DebuggerModePort, FormPort, PdfRendererPort } from './ports';
+import type { AnswersPort, CustomFieldPort, DebuggerModePort, FormPort, PdfRendererPort, StoragePort } from './ports';
 
 /** Fase 2: propone valores para el formulario de candidatura y escribe los que apruebe el usuario. Nunca lo envía. */
 export class FillApplicationForm {
@@ -11,6 +11,8 @@ export class FillApplicationForm {
       form: FormPort;
       pdf: PdfRendererPort;
       answers: Pick<AnswersPort, 'loadAnswers' | 'saveAnswers'>;
+      /** Perfil guardado, para rellenar sin haber analizado la oferta. */
+      storage: Pick<StoragePort, 'loadProfile'>;
       /** Solo en la versión con permiso `debugger`. */
       custom?: CustomFieldPort;
       debuggerMode?: Pick<DebuggerModePort, 'load'>;
@@ -22,9 +24,14 @@ export class FillApplicationForm {
     return this.ports.custom !== undefined && (await this.ports.debuggerMode?.load()) === true;
   }
 
-  async propose(profile: MasterProfile): Promise<FieldProposal[]> {
-    const [fields, answers] = await Promise.all([this.ports.form.scan(), this.ports.answers.loadAnswers()]);
-    return proposeFill(fields, profile, answers);
+  /** Sin perfil usa el guardado: rellenar no necesita el LLM. */
+  async propose(profile?: MasterProfile): Promise<FieldProposal[]> {
+    const [fields, answers, known] = await Promise.all([
+      this.ports.form.scan(),
+      this.ports.answers.loadAnswers(),
+      profile ?? this.ports.storage.loadProfile(),
+    ]);
+    return proposeFill(fields, known, answers);
   }
 
   remember(answers: SavedAnswer[]): Promise<void> {

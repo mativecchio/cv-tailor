@@ -21,9 +21,25 @@ function setup(initial: Record<string, unknown> = {}, overrides: Partial<KeyValu
 }
 const jsonFile = (content: string) => new File([content], 'profile.json', { type: 'application/json' });
 
+describe('Ajustes: motor', () => {
+  it('por defecto usa la CLI de este ordenador y explica cómo instalar el conector', async () => {
+    setup();
+    expect(((await screen.findByRole('radio', { name: /CLI en este ordenador/ })) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(/npm run install-host/)).not.toBeNull();
+    expect(screen.queryByLabelText('API key de Claude')).toBeNull();
+  });
+
+  it('la API de Claude sigue disponible, marcada como sin probar', async () => {
+    const { data, user } = setup();
+    await user.click(await screen.findByRole('radio', { name: /API de Claude.*sin probar/ }));
+    expect(data.llmEngine).toBe('api');
+    expect(await screen.findByLabelText('API key de Claude')).not.toBeNull();
+  });
+});
+
 describe('Ajustes: API key', () => {
   it('guarda la key sin espacios y no la vuelve a mostrar', async () => {
-    const { data, user } = setup();
+    const { data, user } = setup({ llmEngine: 'api' });
     await user.type(await screen.findByLabelText('API key de Claude'), '  sk-ant-123 ');
     await user.click(screen.getByRole('button', { name: 'Guardar' }));
     await screen.findByText('API key guardada.');
@@ -32,19 +48,19 @@ describe('Ajustes: API key', () => {
   });
 
   it('no deja guardar una key vacía', async () => {
-    setup();
+    setup({ llmEngine: 'api' });
     expect(await screen.findByRole('button', { name: 'Guardar' })).toHaveProperty('disabled', true);
   });
 
   it('borra la key guardada', async () => {
-    const { data, user } = setup({ apiKey: 'sk-ant-123' });
+    const { data, user } = setup({ apiKey: 'sk-ant-123', llmEngine: 'api' });
     await user.click(await screen.findByRole('button', { name: 'Borrar' }));
     await screen.findByLabelText('API key de Claude');
     expect(data).not.toHaveProperty('apiKey');
   });
 
   it('si falla el guardado, lo dice', async () => {
-    const { user } = setup({}, { set: async () => Promise.reject(new Error('quota')) });
+    const { user } = setup({ llmEngine: 'api' }, { set: async () => Promise.reject(new Error('quota')) });
     await user.type(await screen.findByLabelText('API key de Claude'), 'sk');
     await user.click(screen.getByRole('button', { name: 'Guardar' }));
     expect((await screen.findByRole('alert')).textContent).toContain('No se pudo guardar');

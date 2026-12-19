@@ -26,21 +26,25 @@ src/
   application/
     ports.ts                 PageReaderPort, LLMPort, PdfRendererPort, StoragePort, DownloadPort…
     tailor-cv-for-posting.ts caso de uso fase 1, por pasos: analyze, generate, review, download
-  adapters/llm/              ClaudeLLMAdapter, StoredKeyLLM (lee la key guardada), prompts y schemas zod
+  adapters/llm/              StructuredLLM (prompts, schema y conversión comunes), CliLLM (CLI local), ClaudeLLMAdapter +
+                             StoredKeyLLM (API), SelectedLLM (motor elegido en Ajustes), prompts y schemas zod
   adapters/page/             DomPageReader
   adapters/storage/          ChromeStorage, ChromeSessionStore y validación del perfil
   adapters/pdf/              ReactPdfRenderer; `cv-lines.ts` es la fuente común del PDF y del texto plano
   adapters/download/         BrowserDownloader
   ui/sidepanel/              punto de entrada React y composición de dependencias
-  ui/settings/               API key y perfil
+  ui/settings/               motor (CLI o API), API key y perfil
   ui/tailor/                 Analizar → Revisar → Descargar
   ui/apply/                  Formulario de candidatura (fase 2)
   domain/form/               campos del formulario y propuesta de valores
   adapters/form/             lectura y relleno dentro de la página (in-page.ts)
   background.ts              abre el sidepanel desde el icono
+host/
+  cv-tailor-host.ts          conector de native messaging: ejecuta la CLI configurada (scripts/install-host.mjs)
+  extension-key.json         clave pública que fija el ID de la extensión
 ```
 
-## Fase 1: Oferta → CV adaptado + score ATS ✅ (falta probarla con la API real)
+## Fase 1: Oferta → CV adaptado + score ATS ✅ (probada con Claude Code; la API, sin probar con una oferta real)
 
 ### Historias
 
@@ -75,6 +79,8 @@ src/
 - [x] Si una edición menciona algo que el perfil no respalda, avisa pero no la borra.
 - [x] Al volver de Ajustes se recalculan requisitos y score con el perfil nuevo, sin llamar al LLM.
 - [x] Cerrar y volver a abrir el panel conserva el análisis y el CV con tus cambios (`chrome.storage.session`: se borra al cerrar el navegador).
+- [x] Motor por CLI (por defecto): la extensión pide el JSON a una CLI de este ordenador (Claude Code; Copilot CLI, Gemini CLI y Codex sin probar) a través de un conector de native messaging. Sin API key. Misma validación (zod + `guardTailoredCV`). El comando lo fija `~/.config/cv-tailor/config.json`, nunca la extensión; la CLI corre sin herramientas, MCP ni hooks y en una carpeta temporal vacía. Probado con la oferta real de ERNI.
+- [x] La API de Claude sigue disponible en Ajustes, marcada como en construcción (sin probar con una oferta real).
 - [ ] Opcional: exportar `.docx`.
 
 ### Prompt de `tailorCV` (requisitos)
@@ -87,6 +93,7 @@ src/
 ## Fase 2: Formularios con confirmación ⏳
 
 ### Criterios de aceptación
+- [x] Rellenar no necesita el LLM: sin analizar la oferta, «Leer formulario» propone con el perfil guardado y el CV lo adjuntas tú.
 
 - [x] Lee los campos del formulario de candidatura (el `<form>` con más campos, o la página entera si no hay `<form>`, como en Ashby) con su etiqueta, tipo y si es obligatorio.
 - [x] Propone nombre, apellidos, email, teléfono, LinkedIn, GitHub y ciudad desde el perfil, solo con etiquetas cortas y claras. No adivina preguntas ni desplegables.
@@ -131,5 +138,7 @@ La UI avisa de que algunos formularios suben el CV al adjuntarlo y de que alguno
 ## Decisiones tomadas
 
 - La API key se guarda en `chrome.storage.local`, sin cifrar: uso personal. Para distribuir la extensión haría falta un proxy.
+- Motor por defecto: una CLI local (Claude Code) mediante native messaging, para usar la suscripción sin API key. El ID de la extensión se fija con `key` en el manifest (solo la clave pública; la privada no se guardó), porque el conector solo acepta ese ID. Las dos versiones (`dist` y `dist-debugger`) comparten ID: no se pueden cargar a la vez.
+- Claude Code valida `--json-schema` con draft-07: la extensión envía el schema en ese formato.
 - `debugger` no puede ser permiso opcional (comprobado en Chrome 159: `chrome.permissions.request` lo rechaza). Por eso hay dos versiones: la normal (`dist`), sin ese permiso, que es la publicable, y `dist-debugger` (`npm run build:debugger`), que lo declara. Chrome avisa al instalarla y muestra "está depurando este navegador" mientras elige. El modo viene apagado y se activa en Ajustes.
 - El perfil maestro se importa como JSON desde la UI y se guarda en `chrome.storage.local`. Formato: `profile.example.json`.

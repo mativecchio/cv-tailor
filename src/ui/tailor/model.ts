@@ -122,7 +122,7 @@ export function describeRejection(rejection: Rejection, profile: MasterProfile):
   return { text: bullet.text, reason: explain() };
 }
 
-const LLM_MESSAGES: Record<Exclude<LLMErrorKind, 'bad-request'>, string> = {
+const LLM_MESSAGES: Record<Exclude<LLMErrorKind, 'bad-request' | 'cli-failed'>, string> = {
   'missing-key': 'Falta tu API key de Claude.',
   auth: 'Claude no acepta tu API key. Comprueba que sea correcta y siga activa.',
   'rate-limit': 'Has llegado al límite de uso de la API. Espera un poco y vuelve a intentarlo.',
@@ -130,6 +130,7 @@ const LLM_MESSAGES: Record<Exclude<LLMErrorKind, 'bad-request'>, string> = {
   refusal: 'Claude no ha querido procesar esta oferta.',
   truncated: 'La respuesta de Claude llegó cortada. Vuelve a intentarlo.',
   'invalid-output': 'La respuesta de Claude no tenía el formato esperado. Vuelve a intentarlo.',
+  'cli-missing': 'En la carpeta del proyecto ejecuta «npm run install-host» y vuelve a intentarlo.',
 };
 
 export function describeError(e: unknown): UserError {
@@ -144,8 +145,15 @@ export function describeError(e: unknown): UserError {
     };
   if (e instanceof LLMError)
     return {
-      message: e.kind === 'bad-request' ? `Claude rechazó la petición: ${e.message}` : LLM_MESSAGES[e.kind],
-      opensSettings: e.kind === 'missing-key' || e.kind === 'auth',
+      message:
+        e.kind === 'bad-request'
+          ? `Claude rechazó la petición: ${e.message}`
+          : e.kind === 'cli-failed'
+            ? `La CLI falló: ${e.message}`
+            : e.kind === 'cli-missing'
+              ? `${e.message}. ${LLM_MESSAGES['cli-missing']}`
+              : LLM_MESSAGES[e.kind],
+      opensSettings: e.kind === 'missing-key' || e.kind === 'auth' || e.kind === 'cli-missing',
     };
   return { message: `Algo ha fallado: ${e instanceof Error ? e.message : String(e)}`, opensSettings: false };
 }

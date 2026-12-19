@@ -9,7 +9,16 @@
     "skipLibCheck": true,
     "jsx": "react-jsx",
     "resolveJsonModule": true,
-    "types": ["vitest/globals", "chrome"]
+    "types": [
+      "vitest/globals",
+      "chrome"
+    ]
   },
-  "include": ["src", "test", "manifest.config.ts", "vite.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "host",
+    "manifest.config.ts",
+    "vite.config.ts"
+  ]
 }

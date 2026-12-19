@@ -25,7 +25,9 @@ export type LLMErrorKind =
   | 'unavailable' // red o servidor
   | 'refusal' // el modelo se negó a responder
   | 'truncated' // la respuesta llegó al límite de tokens
-  | 'invalid-output'; // no es JSON o no cumple el schema
+  | 'invalid-output' // no es JSON o no cumple el schema
+  | 'cli-missing' // falta el conector de la CLI o la propia CLI
+  | 'cli-failed'; // la CLI respondió con un error (p. ej. sin sesión iniciada)
 
 /** Único error que sale de un LLMPort: la UI no necesita conocer el SDK. */
 export class LLMError extends Error {
@@ -84,6 +86,14 @@ export interface DebuggerModePort {
 /** Entrega un archivo al usuario. */
 export interface DownloadPort {
   save(file: Blob, fileName: string): void;
+}
+
+/** Quién responde: una CLI de este ordenador (Claude Code…) o la API de Claude con API key. */
+export type LlmEngine = 'cli' | 'api';
+
+export interface LlmEnginePort {
+  loadLlmEngine(): Promise<LlmEngine>;
+  saveLlmEngine(engine: LlmEngine): Promise<void>;
 }
 
 export interface ApiKeyPort {

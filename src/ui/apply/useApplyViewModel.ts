@@ -17,7 +17,7 @@ import {
 export function useApplyViewModel({ apply }: ApplyDeps, context: ApplyContext) {
   const [state, setState] = useState(initialState);
   const rows = state.rows ?? [];
-  const canAttach = context.cv !== null;
+  const canAttach = context.cv !== null && context.analysis !== null;
   const writable = (r: Row) => isFillable(r) || (isCustom(r) && state.customMode);
   const toFill = rows.filter((r) => r.selected && (writable(r) ? r.value.trim() !== '' : isResume(r) && canAttach));
   const toRemember = rows.filter((r) => r.remember && canRemember(r) && r.value.trim() !== '');
@@ -41,7 +41,7 @@ export function useApplyViewModel({ apply }: ApplyDeps, context: ApplyContext) {
 
     read: () =>
       run('reading', async () => {
-        const [proposals, customMode] = await Promise.all([apply.propose(context.analysis.profile), apply.canChooseCustom()]);
+        const [proposals, customMode] = await Promise.all([apply.propose(context.analysis?.profile), apply.canChooseCustom()]);
         return { rows: proposals.map(toRow), customMode, results: null };
       }),
 
@@ -58,7 +58,7 @@ export function useApplyViewModel({ apply }: ApplyDeps, context: ApplyContext) {
         if (entries.length === 0 && custom.length === 0 && !resume) return { savedCount: answers.length };
         const results = await apply.fill(
           entries,
-          resume && cv ? { key: resume.proposal.field.key, cv, profile: analysis.profile, company: analysis.posting.company } : null,
+          resume && cv && analysis ? { key: resume.proposal.field.key, cv, profile: analysis.profile, company: analysis.posting.company } : null,
           custom,
         );
         return { savedCount: answers.length, results: Object.fromEntries(results.map((r) => [r.key, r.status])) };

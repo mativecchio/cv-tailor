@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type AnswersPort, type ApiKeyPort, ProfileError, type StoragePort } from '../../application/ports';
+import { type AnswersPort, type ApiKeyPort, type LlmEngine, type LlmEnginePort, ProfileError, type StoragePort } from '../../application/ports';
 import type { SavedAnswer } from '../../domain/form/model';
 import { questionKey } from '../../domain/form/propose-fill';
 import type { MasterProfile } from '../../domain/model';
@@ -17,9 +17,10 @@ const PROFILE_KEY = 'profile';
 const APPLICATION_PREFIX = 'application:';
 const ANSWERS_KEY = 'answers';
 const DEBUGGER_MODE_KEY = 'debuggerMode';
+const LLM_ENGINE_KEY = 'llmEngine';
 const answersSchema = z.array(z.object({ question: z.string(), answer: z.string() }));
 
-export class ChromeStorage implements StoragePort, ApiKeyPort, AnswersPort {
+export class ChromeStorage implements StoragePort, ApiKeyPort, AnswersPort, LlmEnginePort {
   constructor(private readonly area: KeyValueArea = chrome.storage.local) {}
 
   async loadProfile(): Promise<MasterProfile> {
@@ -43,6 +44,15 @@ export class ChromeStorage implements StoragePort, ApiKeyPort, AnswersPort {
 
   async deleteApiKey(): Promise<void> {
     await this.area.remove(API_KEY);
+  }
+
+  /** Por defecto la CLI: no necesita API key ni crédito. */
+  async loadLlmEngine(): Promise<LlmEngine> {
+    return (await this.area.get(LLM_ENGINE_KEY))[LLM_ENGINE_KEY] === 'api' ? 'api' : 'cli';
+  }
+
+  async saveLlmEngine(engine: LlmEngine): Promise<void> {
+    await this.area.set({ [LLM_ENGINE_KEY]: engine });
   }
 
   async loadDebuggerMode(): Promise<boolean> {

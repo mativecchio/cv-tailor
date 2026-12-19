@@ -35,9 +35,7 @@ export function App({ deps }: { deps: SettingsDeps & TailorDeps & ApplyDeps }) {
       ) : (
         <>
           <TailorView vm={tailor} onOpenSettings={() => setInSettings(true)} />
-          {analysis && !tailor.state.restoring && (
-            <ApplyView deps={deps} context={{ analysis, cv: draft && toCv(draft.base, draft.form) }} />
-          )}
+          {!tailor.state.restoring && <ApplyView deps={deps} context={{ analysis, cv: draft && toCv(draft.base, draft.form) }} />}
         </>
       )}
     </main>

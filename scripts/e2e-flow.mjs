@@ -28,7 +28,7 @@ try{
   const text=()=>p.evaluate(()=>document.body.innerText.replace(/\n+/g,' | '));
   const click=n=>p.evaluate(n=>{const x=[...document.querySelectorAll('button')].find(x=>(x.ariaLabel??x.innerText)===n); if(!x) throw Error('no button '+n); x.click()},n);
   const wait=s=>p.waitForFunction(s=>document.body.innerText.includes(s),{timeout:30000},s);
-  await p.evaluate(async prof=>chrome.storage.local.set({profile:prof,apiKey:'sk-ant-fake'}),JSON.parse(fs.readFileSync(P+'/profile.example.json')));
+  await p.evaluate(async prof=>chrome.storage.local.set({profile:prof,apiKey:'sk-ant-fake',llmEngine:'api'}),JSON.parse(fs.readFileSync(P+'/profile.example.json')));
   let n=0;
   if(!real){ await p.setRequestInterception(true); p.on('request',r=>{ if(!r.url().startsWith('https://api.anthropic.com')) return r.continue();
     const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*'};

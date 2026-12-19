@@ -93,6 +93,7 @@ function setup(
     form: { scan, fill },
     pdf: tailorPdf,
     answers: storage,
+    storage,
     ...(debuggerBuild && { custom: { choose }, debuggerMode }),
   });
   const deps = { storage, parseProfileJson, tailor, session, apply, ...(debuggerBuild && { debuggerMode }) };
@@ -344,6 +345,16 @@ describe('Rellenar el formulario', () => {
       null,
     );
     await screen.findByText(/Revisa el formulario y envíalo tú/);
+  });
+
+  it('sin analizar la oferta (sin LLM) rellena con el perfil guardado; el CV lo adjuntas tú', async () => {
+    const { click, fill, extractPosting } = setup();
+    await click('Leer formulario');
+    expect((within(await row('First Name')).getByRole('textbox') as HTMLInputElement).value).toBe('Mati');
+    expect(within(await row('Resume/CV')).getByText(/Genera el CV para adjuntarlo/)).not.toBeNull();
+    await click('Rellenar 1 campo');
+    expect(fill).toHaveBeenCalledWith([{ key: 'id:first_name', value: 'Mati' }], null);
+    expect(extractPosting).not.toHaveBeenCalled();
   });
 
   it('adjunta el CV editado e informa de lo que la página no aceptó', async () => {

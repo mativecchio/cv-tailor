@@ -16,6 +16,7 @@ describe('FillApplicationForm', () => {
       },
       pdf: { render },
       answers: { loadAnswers: async () => [], saveAnswers: vi.fn() },
+      storage: { loadProfile: async () => profile },
     });
     expect(await apply.propose(profile)).toMatchObject([{ value: 'mati@example.com', source: 'email' }]);
 
@@ -24,10 +25,21 @@ describe('FillApplicationForm', () => {
     expect(fill).toHaveBeenCalledWith([{ key: 'id:email', value: 'x@y.z' }], { key: 'id:resume', name: 'CV_Mati_Acme.pdf', file: expect.any(Blob) });
   });
 
+  it('sin perfil explícito usa el guardado (rellenar sin analizar la oferta)', async () => {
+    const apply = new FillApplicationForm({
+      form: { scan: async () => [{ key: 'id:email', label: 'Email', kind: 'text', required: true, currentValue: '' }], fill: vi.fn() },
+      pdf: { render: vi.fn() },
+      answers: { loadAnswers: async () => [], saveAnswers: vi.fn() },
+      storage: { loadProfile: async () => profile },
+    });
+    expect(await apply.propose()).toMatchObject([{ value: 'mati@example.com', source: 'email' }]);
+  });
+
   it('sin CV no renderiza nada', async () => {
     const render = vi.fn();
     const fill = vi.fn(async () => []);
-    const apply = new FillApplicationForm({ form: { scan: async () => [], fill }, pdf: { render }, answers: { loadAnswers: async () => [], saveAnswers: vi.fn() } });
+    const apply = new FillApplicationForm({ form: { scan: async () => [], fill }, pdf: { render }, answers: { loadAnswers: async () => [], saveAnswers: vi.fn() },
+      storage: { loadProfile: async () => profile } });
     await apply.fill([], null);
     expect(render).not.toHaveBeenCalled();
     expect(fill).toHaveBeenCalledWith([], null);

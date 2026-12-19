@@ -29,6 +29,13 @@ const issuesOf = (json: unknown): string[] => {
 };
 
 describe('ChromeStorage', () => {
+  it('el motor por defecto es la CLI; se guarda el elegido', async () => {
+    const storage = new ChromeStorage(fakeArea().area);
+    expect(await storage.loadLlmEngine()).toBe('cli');
+    await storage.saveLlmEngine('api');
+    expect(await storage.loadLlmEngine()).toBe('api');
+  });
+
   it('guarda y recupera el perfil', async () => {
     const storage = new ChromeStorage(fakeArea().area);
     await storage.saveProfile(profile);

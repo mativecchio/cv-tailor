@@ -29,8 +29,12 @@ export function useSettingsViewModel({ storage, parseProfileJson, debuggerMode }
       (on): Partial<SettingsState> => ({ debuggerMode: on }),
       (): Partial<SettingsState> => ({}),
     );
-    void Promise.all([loadKey, loadProfile, loadAnswers, loadMode]).then(([key, profile, answers, mode]) => {
-      if (active) patch({ ...key, ...profile, ...answers, ...mode, loading: false });
+    const loadEngine = storage.loadLlmEngine().then(
+      (llmEngine): Partial<SettingsState> => ({ llmEngine }),
+      (): Partial<SettingsState> => ({}),
+    );
+    void Promise.all([loadKey, loadProfile, loadAnswers, loadMode, loadEngine]).then(([key, profile, answers, mode, engine]) => {
+      if (active) patch({ ...key, ...profile, ...answers, ...mode, ...engine, loading: false });
     });
     return () => {
       active = false;
@@ -58,6 +62,11 @@ export function useSettingsViewModel({ storage, parseProfileJson, debuggerMode }
       } catch {
         patch({ keyError: 'No se pudo borrar la API key.' });
       }
+    },
+
+    async setEngine(llmEngine: SettingsState['llmEngine']) {
+      patch({ llmEngine });
+      await storage.saveLlmEngine(llmEngine);
     },
 
     debuggerAvailable: debuggerMode !== undefined,

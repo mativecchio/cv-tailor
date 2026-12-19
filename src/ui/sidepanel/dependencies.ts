@@ -1,6 +1,8 @@
 import { ChromeForm } from '../../adapters/form/chrome-form';
 import { DebuggerChooser } from '../../adapters/form/debugger-chooser';
 import { BrowserDownloader } from '../../adapters/download/browser-downloader';
+import { CliLLM } from '../../adapters/llm/cli-llm';
+import { SelectedLLM } from '../../adapters/llm/selected-llm';
 import { StoredKeyLLM } from '../../adapters/llm/stored-key-llm';
 import { DomPageReader } from '../../adapters/page/dom-page-reader';
 import { ChromeSessionStore } from '../../adapters/storage/chrome-session-store';
@@ -33,7 +35,7 @@ export const dependencies = {
   parseProfileJson,
   tailor: new TailorCvForPosting({
     page: new DomPageReader(),
-    llm: new StoredKeyLLM(storage),
+    llm: new SelectedLLM(storage, { cli: new CliLLM(), api: new StoredKeyLLM(storage) }),
     pdf,
     storage,
     downloads: new BrowserDownloader(),
@@ -42,6 +44,7 @@ export const dependencies = {
     form: new ChromeForm(),
     pdf,
     answers: storage,
+    storage,
     ...(debuggerMode && { custom: new DebuggerChooser(), debuggerMode }),
   }),
   ...(debuggerMode && { debuggerMode }),

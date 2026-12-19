@@ -2,6 +2,8 @@ import { splitChoices } from '../../domain/form/model';
 import type { SettingsDeps } from './model';
 import { useSettingsViewModel } from './useSettingsViewModel';
 
+type SettingsViewModel = ReturnType<typeof useSettingsViewModel>;
+
 export function SettingsView({ deps }: { deps: SettingsDeps }) {
   const vm = useSettingsViewModel(deps);
   const { state } = vm;
@@ -10,40 +12,76 @@ export function SettingsView({ deps }: { deps: SettingsDeps }) {
   return (
     <>
       <section>
-        <h2>API key</h2>
-        {state.hasApiKey ? (
-          <div className="row">
-            <p>API key guardada.</p>
-            <button type="button" onClick={() => void vm.deleteKey()}>
-              Borrar
-            </button>
-          </div>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void vm.saveKey();
-            }}
-          >
-            <label htmlFor="api-key">API key de Claude</label>
-            <div className="row">
-              <input
-                id="api-key"
-                type="password"
-                autoComplete="off"
-                value={state.keyDraft}
-                onChange={(e) => vm.editKey(e.target.value)}
-              />
-              <button type="submit" disabled={!vm.canSaveKey}>
-                Guardar
-              </button>
-            </div>
-            <p className="hint">Se guarda sin cifrar en este navegador y solo se envía a la API de Claude.</p>
-          </form>
+        <h2>Motor</h2>
+        <fieldset className="plain">
+          <legend className="hint">Quién adapta el CV.</legend>
+          <label className="check">
+            <input type="radio" name="engine" checked={state.llmEngine === 'cli'} onChange={() => void vm.setEngine('cli')} />
+            <span>CLI en este ordenador (Claude Code u otra)</span>
+          </label>
+          <label className="check">
+            <input type="radio" name="engine" checked={state.llmEngine === 'api'} onChange={() => void vm.setEngine('api')} />
+            <span>API de Claude con API key (en construcción: sin probar con una oferta real)</span>
+          </label>
+        </fieldset>
+        {state.llmEngine === 'cli' && (
+          <p className="hint">
+            Usa tu sesión de Claude Code (o la CLI que elijas), sin API key: gasta del plan de esa herramienta. Necesita el
+            conector: en la carpeta del proyecto ejecuta <code>npm run install-host</code> una vez.
+          </p>
         )}
-        {state.keyError && <p role="alert">{state.keyError}</p>}
       </section>
 
+      {state.llmEngine === 'api' && <ApiKeySection vm={vm} />}
+      <OtherSettings vm={vm} />
+    </>
+  );
+}
+
+function ApiKeySection({ vm }: { vm: SettingsViewModel }) {
+  const { state } = vm;
+  return (
+    <section>
+      <h2>API key</h2>
+      {state.hasApiKey ? (
+        <div className="row">
+          <p>API key guardada.</p>
+          <button type="button" onClick={() => void vm.deleteKey()}>
+            Borrar
+          </button>
+        </div>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void vm.saveKey();
+          }}
+        >
+          <label htmlFor="api-key">API key de Claude</label>
+          <div className="row">
+            <input
+              id="api-key"
+              type="password"
+              autoComplete="off"
+              value={state.keyDraft}
+              onChange={(e) => vm.editKey(e.target.value)}
+            />
+            <button type="submit" disabled={!vm.canSaveKey}>
+              Guardar
+            </button>
+          </div>
+          <p className="hint">Se guarda sin cifrar en este navegador y solo se envía a la API de Claude.</p>
+        </form>
+      )}
+      {state.keyError && <p role="alert">{state.keyError}</p>}
+    </section>
+  );
+}
+
+function OtherSettings({ vm }: { vm: SettingsViewModel }) {
+  const { state } = vm;
+  return (
+    <>
       <section>
         <h2>Perfil</h2>
         <p>{state.profileSummary ?? 'Aún no has importado tu perfil.'}</p>

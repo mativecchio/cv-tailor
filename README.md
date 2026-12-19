@@ -8,13 +8,23 @@ Extensión de Chrome (MV3) que adapta tu CV a una oferta de empleo. Las reglas y
 npm install && npm run build
 ```
 
-Después, en `chrome://extensions`, activa el **modo de desarrollador**, pulsa **Cargar descomprimida**, elige la carpeta `dist` y pulsa el icono de CV Tailor.
+Después, en `chrome://extensions`, activa el **modo de desarrollador**, pulsa **Cargar descomprimida**, elige la carpeta `dist` y pulsa el icono de CV Tailor. Si mueves la carpeta del proyecto, vuelve a cargarla desde la nueva ruta.
+
+Para adaptar el CV con tu suscripción de Claude Code, sin API key, instala una vez el conector:
+
+```bash
+npm run install-host                    # Claude Code (debe tener la sesión iniciada)
+npm run install-host -- --tool copilot  # o gemini, codex: sin probar
+npm run install-host -- --uninstall
+```
+
+Escribe `~/.config/cv-tailor/` y el manifiesto del conector en la carpeta de Chrome. La CLI que se usa está en `~/.config/cv-tailor/config.json`; la extensión no puede cambiarla.
 
 ## Primer uso
 
 En **Ajustes**:
 
-1. Guarda tu API key de Claude. Se guarda **sin cifrar** en `chrome.storage.local`.
+1. **Motor:** «CLI en este ordenador» (por defecto, con el conector instalado) o «API de Claude» (en construcción: sin probar con una oferta real). Con la API, guarda tu API key; se guarda **sin cifrar** en `chrome.storage.local`.
 2. Importa tu perfil en JSON. El formato está en [`profile.example.json`](profile.example.json). Puedes guardar el tuyo como `profile.json`, que está en `.gitignore`.
 
 ## Uso
@@ -27,7 +37,7 @@ Si cierras el panel y lo vuelves a abrir, recuperas el análisis y el CV con tus
 
 ### Rellenar el formulario de candidatura (fase 2, en curso)
 
-Con el formulario abierto en la misma pestaña, pulsa **Leer formulario** en la sección *Formulario de candidatura*:
+Con el formulario abierto en la misma pestaña, pulsa **Leer formulario** en la sección *Formulario de candidatura*. No hace falta analizar la oferta: sin análisis rellena con tu perfil y el CV lo adjuntas tú.
 
 - Propone nombre, apellidos, email, teléfono, LinkedIn, GitHub y ciudad desde tu perfil, y adjunta el CV con tus cambios.
 - Solo rellena las filas que marques. Si un campo ya tiene valor en la página, no viene marcado.
@@ -47,6 +57,7 @@ npm run typecheck
 npm run build      # extensión en dist/
 npm run build:debugger  # versión con modo debugger en dist-debugger/
 npm run e2e        # build + prueba E2E en Chrome headless
+npm run install-host  # conector para usar una CLI local (Claude Code…)
 ```
 
 En esta máquina, los tests se lanzan con `npx vitest run --maxWorkers=1 --minWorkers=1`.
@@ -64,6 +75,7 @@ El perfil de Chrome, las descargas y las capturas van a un directorio temporal n
 - Al cerrar Chrome o recargar la extensión se pierde el CV que no se haya descargado.
 - Formularios: los desplegables propios de Greenhouse se eligen a mano salvo con la versión debugger. En Lever, «Current location» y en Ashby «Location» hay que elegirlas de sus sugerencias. Las aceptaciones legales las marcas tú siempre. Probado en Greenhouse, Lever, Ashby, Workable y Teamtailor; Ashby guarda cada respuesta en su servidor en cuanto cambia, y Teamtailor sube el CV en cuanto se adjunta, antes de enviar. Si el formulario se abre con un botón («Apply»), púlsalo antes de leerlo.
 - Formularios: el adjunto del CV en Greenhouse no se ha comprobado con la subida real; el panel lo marca como «compruébalo en la página».
+- Motor CLI: solo probado con Claude Code. Copilot CLI, Gemini CLI y Codex siguen su documentación, sin probar. Gasta del plan de esa herramienta.
 - Las skills escritas a mano no pasan por el guard.
 - El guard no detecta cifras infladas ni tecnologías que no estén ni en el catálogo ni en la oferta.
 - No lee ofertas ni formularios dentro de iframes de otro dominio (habitual cuando una empresa incrusta Greenhouse en su web).

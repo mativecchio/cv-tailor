@@ -10,7 +10,8 @@ export interface ApplyDeps {
 
 /** Lo que el formulario necesita del flujo del CV. */
 export interface ApplyContext {
-  analysis: Analysis;
+  /** null si no se ha analizado la oferta: se rellena con el perfil guardado y sin CV. */
+  analysis: Analysis | null;
   /** CV con los cambios de pantalla; null si aún no se ha generado. */
   cv: TailoredCV | null;
 }
