@@ -64,7 +64,11 @@ export interface KeyedSessionStorePort<T> {
   loadAll(): Promise<Record<string, T>>;
   save(id: string, value: T): Promise<void>;
   remove(id: string): Promise<void>;
-  /** Reports what other panels change (`null` when they remove it). Returns the unsubscribe. */
+  /**
+   * Reports what other panels change (`null` when they remove it). A change to an entry this
+   * panel has a save in flight for is not reported until that save is confirmed, so a late
+   * echo never rolls back what this panel wrote. Returns the unsubscribe.
+   */
   watch(onChange: (id: string, value: T | null) => void): () => void;
 }
 
