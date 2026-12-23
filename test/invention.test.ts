@@ -124,6 +124,16 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['English', 'Led calls', 'English, native', 'unsupported-requirement'],
     ['English', 'Led calls', 'Led calls in English, native Android development', 'ok'],
     ['English', 'Led calls', 'English native apps', 'ok'],
+    ['English', 'Led calls in native Spanish', 'Native Spanish / English C2', 'unsupported-requirement'],
+    ['English', 'Led calls in native Spanish', 'Native Spanish (English C2)', 'unsupported-requirement'],
+    ['English', 'Led calls in native Spanish', 'Fluent Spanish - C2 English', 'unsupported-requirement'],
+    ['English', 'Led calls in native Spanish', 'Native Spanish, English B1/B2', 'ok'],
+    ['English', 'Led calls', 'C2, English', 'unsupported-requirement'],
+    ['English', 'Led calls', 'Level C2 | English', 'unsupported-requirement'],
+    ['English', 'Led calls', 'English level, C2', 'unsupported-requirement'],
+    ['English', 'Led calls', 'English (fluent, C2)', 'unsupported-requirement'],
+    ['English', 'Led calls', 'English, C2 certificate', 'unsupported-requirement'],
+    ['English', 'Led calls', 'English native from London', 'unsupported-requirement'],
   ])('languages: offer %s, source "%s", text "%s" → %s', (offer, source, text, expected) => {
     expect(check(offer, source, text, english).reason).toBe(expected);
   });

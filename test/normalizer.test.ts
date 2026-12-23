@@ -169,6 +169,8 @@ describe('TechNormalizer.resolve: what is left around the technology', () => {
     ['React / Redux', ['react', 'redux']],
     ['Redux and React', ['react', 'redux']],
     ['React & unit tests', ['react', 'unitTests']],
+    ['Back - end', ['backend']],
+    ['End - to - end tests', ['e2eTests']],
   ])('%s → %j', (term, expected) => {
     expect(n.resolve(term)).toEqual(expected);
   });
@@ -236,6 +238,15 @@ describe('TechNormalizer.backedBy', () => {
     'Legacy app without unit, integration or e2e tests',
     'No hice tests unitarios ni de integración',
     'Did not write unit tests',
+    'Legacy app without unit, integration and e2e tests',
+    'Sin tests unitarios, de integración y e2e',
+    'Without unit tests, integration tests or any e2e testing',
+    'Without unit- or integration tests',
+    'Worked with the backend and security teams',
+    'Worked with backend, QA and marketing teams',
+    'Reuniones con los equipos de marketing y backend',
+    'Helped the team work independently',
+    'Made the whole team work in parallel',
     'Rolled the release back - end users kept working',
     'Rolled the release back\u2014end users kept working',
   ])('"%s" states nothing', (text) => {
@@ -252,12 +263,18 @@ describe('TechNormalizer.backedBy', () => {
     ['Built the backend and mentored engineers', ['backend']],
     ['Did backend and led teams', ['backend']],
     ['Lideré equipos ágiles y backend', ['backend']],
-    ['No frontend, backend only', ['backend']],
-    ['App with no tests, testing strategy defined from scratch', ['testing']],
-    ['App with no tests - testing strategy defined from scratch', ['testing']],
+    ['Strong team work with designers', ['teamwork']],
+    ['There were no tests and did backend', ['backend']],
+    ['No había tests y escribí pruebas unitarias', ['testing', 'unitTests']],
+    ['Migrated with no downtime and built the backend', ['backend']],
+    ['Built the backend \u2014 mobile developers relied on it', ['backend']],
     ['Apps in React\n          Native', ['reactNative']],
   ])('"%s" states %j', (text, expected) => {
     expect(backs(text)).toEqual(expected);
+  });
+
+  it('when a denial may reach the term, it errs on the side of not proving it', () => {
+    expect(backs('No frontend, backend only')).toEqual([]);
   });
 
   it('an agile team is a way of working, not somebody else', () => {

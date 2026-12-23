@@ -21,7 +21,7 @@ const wrap = (body: string) => `(?<![A-Za-z0-9])${body}(?![A-Za-z0-9])`;
 const fold = (nfc: string) =>
   nfc.replace(/[^\x00-\x7f]/g, (char) => {
     if (/[\u2010-\u2013]/.test(char)) return '-';
-    if (/[\u2014\u2015]/.test(char)) return ','; // a long dash separates clauses, not words
+    if (/[\u2014\u2015]/.test(char)) return ';'; // a long dash separates clauses, not words
     const base = char.normalize('NFD').replace(/\p{M}/gu, '');
     return base.length === 1 ? base : char;
   });
@@ -31,34 +31,26 @@ const SEPARATOR = '(?:\\s+|[_\\u00ad-]\\s{0,2})?';
 /** Joins two requirements in one term. "backend tests" has none: it is a single requirement. */
 const COORDINATION = /[/,&+()]|\b(?:and|or|plus|y|e|o|u)\b/i;
 const LINK = '(?:\\s*(?:,|/|&|\\b(?:and|or|y|e|o|u)\\b)\\s*)';
-const DISCIPLINE =
-  '(?:front-?end|back-?end|full-?stack|testing|qa|design|diseno|mobile|movil|web|android|ios|product|producto|data|datos|devops|' +
-  'platform|plataforma|infrastructure|infraestructura|ux|ui)';
-/** "equipo de backend", "equipos de diseño y backend". */
+/** A word in a list of teams, but not a verb: "did the backend and led teams". */
+const LISTED = '(?!(?:led|ran|built|taught|\\w+ed)\\b)[\\w-]+';
+/** "equipo backend", "equipos de diseño y backend". */
 const PEOPLE_BEFORE = new RegExp(
-  `\\b(?:equipos?|departamentos?|desarrollador(?:es|as)|ingenier[oa]s) (?:de |del )?(?:${DISCIPLINE}${LINK}){0,3}$`,
+  `\\b(?:equipos?|departamentos?|desarrollador(?:es|as)|ingenier[oa]s) (?:(?:de|del) (?:${LISTED}${LINK}){0,3})?$`,
   'i',
 );
 /** "backend team", "backend and design teams". Only the plural for roles: "Backend developer" is one's own. */
-const PEOPLE_AFTER = new RegExp(`^(?:${LINK}${DISCIPLINE}){0,3}[\\s-]+(?:teams?|squads?|departments?|developers|engineers|devs)\\b`, 'i');
-
-/** The only words that may stand between a denial and what it denies. */
-const DENIED_WORDS =
-  '(?:any|had|have|has|did|do|write|written|with|in|of|formal|prior|previous|experience|knowledge|' +
-  'tengo|tenia|hay|habia|hice|hago|hicimos|escribi|escribo|ningun|ninguna|de|en|con|experiencia|conocimientos?|and|or|nor|y|e|o|u|ni|' +
-  'unit|integration|e2e|tests?|testing|pruebas?|unitari[oa]s?|integracion|back-?end|front-?end)';
-const denial = (between: string) => new RegExp(`\\b(?:no|not|non|without|never|sin|ningun|ninguna|nunca)(?:\\s+|-)(?:${DENIED_WORDS}${between}){0,8}$`, 'i');
-const DENIED_BEFORE = denial('(?:\\s+|-|\\s*[/&]\\s*)');
-const DENIED_LIST_BEFORE = denial('(?:\\s+|-|\\s*[/&,]\\s*)');
-/** A comma carries the denial only inside a list with "or": "no frontend, backend only" does state backend. */
-const LIST_ENDS_BEFORE = /\b(?:or|nor|o|u|ni)\s+(?:de\s+)?$/i;
-const LIST_GOES_ON = /^(?:\s+(?:tests?|testing))?(?:\s*,\s*[\w-]+){0,3}\s*,?\s+(?:or|nor|o|u|ni)\b/i;
-const NI_BEFORE = /\bni\s+(?:(?:de|en|con|siquiera)\s+)?$/i;
-
-const isDenied = (before: string, after: string) =>
-  NI_BEFORE.test(before) ||
-  DENIED_BEFORE.test(before) ||
-  (DENIED_LIST_BEFORE.test(before) && (LIST_ENDS_BEFORE.test(before) || LIST_GOES_ON.test(after)));
+const PEOPLE_AFTER = new RegExp(`^(?:${LINK}${LISTED}){0,3}[\\s-]+(?:teams?|squads?|departments?|developers|engineers|devs)\\b`, 'i');
+/**
+ * "without unit, integration or e2e tests", "no tengo experiencia en backend": a denial reaches the term
+ * through a verb of its own and these words, commas included. "No frontend, backend only" is lost: a
+ * requirement wrongly shown as unmet can be seen and fixed; one wrongly met ends up in the CV.
+ */
+const DENIED_BEFORE = new RegExp(
+  '(?:\\b(?:no|not|non|without|never|sin|ningun|ninguna|nunca)[\\s-]+(?:(?:had|have|has|did|do|write|written|tengo|tenia|hay|habia|hice|hago|hicimos|escribi|escribo) )?|\\bni )' +
+    '(?:(?:any|with|in|of|formal|prior|previous|experience|knowledge|ningun|ninguna|de|en|con|experiencia|conocimientos?|' +
+    'and|or|nor|y|e|o|u|ni|unit|integration|e2e|tests?|testing|pruebas?|unitari[oa]s?|integracion|back-?end|front-?end)[\\s,/&-]+){0,8}$',
+  'i',
+);
 
 const flexible = (source: string) => source.replace(/ /g, SEPARATOR);
 
@@ -137,7 +129,7 @@ export class TechNormalizer {
       if (!category) return true;
       const before = folded.slice(0, index);
       const after = folded.slice(index + form.length);
-      if (isDenied(before, after)) return false;
+      if (DENIED_BEFORE.test(before)) return false;
       return !(category.discipline && (PEOPLE_BEFORE.test(before) || PEOPLE_AFTER.test(after)));
     });
   }
@@ -152,8 +144,9 @@ export class TechNormalizer {
    * says anything else besides them and filler: "Java with Docker" is not Docker.
    */
   resolve(term: string): string[] {
-    const folded = fold(term.normalize('NFC'));
-    const mentions = this.findMentions(term);
+    // In a term as short as this, " - " is a hyphen: "Back - end"
+    const folded = fold(term.normalize('NFC')).replace(/\s+-\s+/g, '-');
+    const mentions = this.findMentions(folded);
     const generic = mentions.map((m) => this.isCategory(m.canonical));
     const isFiller = (word: string) => FILLER_WORDS.has(word) || (word === 'apis' && !generic.includes(true));
 
