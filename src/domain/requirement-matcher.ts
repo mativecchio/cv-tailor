@@ -1,64 +1,60 @@
+import { languageBacking, languageSourceId, parseLanguage } from './languages';
 import type { JobPosting, MasterProfile, RequirementMatch } from './model';
 import { TechNormalizer } from './tech/normalizer';
-
-const slug = (s: string) =>
-  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\+/g, '-plus-').replace(/#/g, '-sharp-').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-
-/** ¿Menciona el texto este término? Palabras completas, sin distinguir mayúsculas, acentos ni guiones. */
-export const mentionsTerm = (text: string, term: string) => `-${slug(text)}-`.includes(`-${slug(term)}-`);
+import { mentionsTerm, slug } from './text';
 
 /**
- * Cruza los requisitos de la oferta con el perfil maestro.
- * Solo marca `inProfile` si hay evidencia (bullet o skill declarada).
+ * Crosses the posting's requirements with the master profile.
+ * Marks `inProfile` only with evidence: a bullet, a declared skill or a declared language.
  */
 export function matchRequirements(
   posting: JobPosting,
   profile: MasterProfile,
   normalizer = new TechNormalizer(),
 ): RequirementMatch[] {
-  // canonical -> sourceIds que lo mencionan
-  const evidence = new Map<string, Set<string>>();
-  const add = (c: string, id: string) => (evidence.get(c) ?? evidence.set(c, new Set()).get(c)!).add(id);
+  const sources = [
+    ...profile.experiences.flatMap((e) => e.bullets),
+    ...profile.extraSkills.map((text) => ({ id: 'extra-skill', text })),
+  ].map(({ id, text }) => ({ id, text, backs: normalizer.backedBy(text) }));
 
-  for (const exp of profile.experiences) {
-    for (const b of exp.bullets) {
-      for (const m of normalizer.findMentions(b.text)) add(m.canonical, b.id);
-      // términos no técnicos (p.ej. "mentoring") por texto literal
-      add(`text:${slug(b.text)}`, b.id);
+  const read = (term: string): Pick<RequirementMatch, 'canonical' | 'known' | 'sourceIds'> => {
+    const language = parseLanguage(term);
+    if (language) {
+      return {
+        canonical: `language:${language.id}:${language.level ?? 'any'}`,
+        known: false,
+        sourceIds: languageBacking(language, profile.languages).map((l) => languageSourceId(l.name)),
+      };
     }
-  }
-  for (const s of profile.extraSkills) {
-    const c = normalizer.resolve(s) ?? slug(s);
-    add(c, 'extra-skill');
-  }
+    const parts = normalizer.resolve(term);
+    if (parts.length > 0) {
+      // Half a term is no evidence: neither the panel nor the LLM may take it as met
+      const met = parts.every((part) => sources.some((s) => s.backs.has(part)));
+      return {
+        canonical: parts.join('+'),
+        known: true,
+        sourceIds: met ? sources.filter((s) => parts.some((part) => s.backs.has(part))).map((s) => s.id) : [],
+      };
+    }
+    return { canonical: slug(term), known: false, sourceIds: sources.filter((s) => mentionsTerm(s.text, term)).map((s) => s.id) };
+  };
 
   const seen = new Set<string>();
   const result: RequirementMatch[] = [];
-
-  for (const req of posting.requirements) {
-    const known = normalizer.resolve(req.term);
-    const canonical = known ?? slug(req.term);
+  for (const { term, priority } of posting.requirements) {
+    const { canonical, known, sourceIds } = read(term);
     if (seen.has(canonical)) continue;
     seen.add(canonical);
-
-    let sourceIds = [...(evidence.get(canonical) ?? [])];
-    if (!known && sourceIds.length === 0) {
-      // Desconocido: búsqueda literal tolerante en bullets
-      for (const exp of profile.experiences)
-        for (const b of exp.bullets) if (mentionsTerm(b.text, req.term)) sourceIds.push(b.id);
-    }
-    sourceIds = [...new Set(sourceIds)];
-
     result.push({
       canonical,
-      known: known !== null,
-      postingForm: req.term,
-      priority: req.priority,
-      sourceIds,
+      known,
+      postingForm: term,
+      priority,
+      sourceIds: [...new Set(sourceIds)],
       inProfile: sourceIds.length > 0,
     });
   }
 
-  // must primero, conservando el orden de la oferta
+  // must first, keeping the posting's order
   return result.sort((a, b) => (a.priority === b.priority ? 0 : a.priority === 'must' ? -1 : 1));
 }

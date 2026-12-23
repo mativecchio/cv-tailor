@@ -1,5 +1,5 @@
 import type { MasterProfile } from '../model';
-import { mentionsTerm } from '../requirement-matcher';
+import { mentionsTerm } from '../text';
 import { isConsent } from './consent';
 import { type FieldProposal, type FormField, joinChoices, type ProfileFact, type SavedAnswer, splitChoices } from './model';
 

@@ -1,6 +1,7 @@
 import { inventionFinder, profileEvidence } from '../src/domain/invention';
-import type { RequirementMatch } from '../src/domain/model';
+import type { MasterProfile, RequirementMatch } from '../src/domain/model';
 import { matchRequirements } from '../src/domain/requirement-matcher';
+import { TECH_CATALOG } from '../src/domain/tech/aliases';
 import { TechNormalizer } from '../src/domain/tech/normalizer';
 import { posting, profile } from './fixtures';
 
@@ -51,5 +52,80 @@ describe('profileEvidence', () => {
       'S',
       ...profile.experiences.flatMap((e) => e.bullets.map((b) => b.text)),
     ]);
+  });
+});
+
+describe('inventionFinder and matchRequirements follow the same rule', () => {
+  const normalizer = new TechNormalizer();
+  /** What the guard says of `text`, written from `source`, for a posting that asks for `offer`. */
+  const check = (offer: string | null, source: string, text: string, languages: MasterProfile['languages'] = []) => {
+    const own = { ...profile, extraSkills: [], languages, experiences: [{ ...profile.experiences[0]!, bullets: [{ id: 'b', text: source }] }] };
+    const requirements = offer === null ? [] : [{ term: offer, priority: 'must' as const }];
+    const found = matchRequirements({ ...posting, requirements }, own);
+    return { met: found[0]?.inProfile, reason: inventionFinder(own, found, normalizer)(text, [source])?.reason ?? 'ok' };
+  };
+  const english = [{ name: 'English', level: 'B2 (listening C1)' }];
+
+  it.each<[string | null, string, string, string]>([
+    [null, 'Set up Jest', 'Wrote unit tests with Jest', 'ok'],
+    ['unit tests', 'Set up Jest', 'Wrote unit tests with Jest', 'ok'],
+    ['integration tests', 'Set up Jest', 'Wrote integration tests with Jest', 'unsupported-requirement'],
+    [null, 'Built screens', 'Built screens and wrote tests', 'ok'],
+    ['testing', 'Built screens', 'Built screens and wrote tests', 'unsupported-requirement'],
+    ['testing', 'Wrote unit tests', 'Wrote tests', 'ok'],
+    ['testing', 'Set up Cypress', 'Did integration testing with Cypress', 'unsupported-requirement'],
+    ['testing', 'Set up Jest', 'Did e2e testing with Jest', 'unsupported-requirement'],
+    ['relational databases', 'Used PostgreSQL', 'Used relational databases', 'ok'],
+    [null, 'Used relational databases', 'Used PostgreSQL', 'invented-tech'],
+    ['React / Redux', 'Built with React', 'Built with React and Redux', 'invented-tech'],
+    ['backend', 'Built Node.js services', 'Built backend services', 'unsupported-requirement'],
+    ['buenas prácticas', 'Built screens', 'Aplico buenas practicas', 'unsupported-requirement'],
+    ['Full-stack', 'Built screens', 'Full\u2011stack work', 'unsupported-requirement'],
+    ['backend tests', 'Set up Jest', 'Wrote backend tests', 'unsupported-requirement'],
+    // Somebody else's backend may be kept, but neither turned into one's own nor made up
+    ['backend', 'Worked with the backend team', 'Worked with the backend team', 'ok'],
+    ['backend', 'Worked with the backend team', 'Did backend work', 'unsupported-requirement'],
+    ['backend', 'Built screens', 'Worked with the backend team', 'unsupported-requirement'],
+  ])('offer %s, source "%s", text "%s" → %s', (offer, source, text, expected) => {
+    expect(check(offer, source, text).reason).toBe(expected);
+  });
+
+  it.each([
+    ['English B2', 'Led calls', 'Led calls, English B2', 'ok'],
+    ['English C1', 'Led calls', 'Led calls in C1 English', 'unsupported-requirement'],
+    ['English C1', 'Led calls', 'English (C2)', 'unsupported-requirement'],
+    ['English C1', 'Led calls', 'English: B2 (listening C1)', 'ok'],
+    ['Francés', 'App for the French market', 'App for the French market', 'ok'],
+    ['Francés', 'Built an app', 'Built an app in French', 'unsupported-requirement'],
+  ])('languages: offer %s, source "%s", text "%s" → %s', (offer, source, text, expected) => {
+    expect(check(offer, source, text, english).reason).toBe(expected);
+  });
+
+  const forms = TECH_CATALOG.map((e) => ({ canonical: e.canonical, category: e.category !== undefined, form: e.variants[0] ?? e.strictVariants![0]! }));
+
+  it('accepts the posting form exactly when the matcher marks it met', () => {
+    for (const offer of forms)
+      for (const source of forms) {
+        const { met, reason } = check(offer.form, source.form, offer.form);
+        expect([offer.form, source.form, reason === 'ok']).toEqual([offer.form, source.form, met]);
+      }
+  });
+
+  it('whatever the posting asks, text with a related generic term needs that same term backed', () => {
+    const generic = forms.filter((f) => f.category);
+    for (const offer of generic)
+      for (const source of forms)
+        for (const text of generic) {
+          if (!normalizer.backing(text.canonical).includes(offer.canonical)) continue;
+          const backed = normalizer.backedBy(source.form).has(text.canonical);
+          expect([offer.form, source.form, text.form, check(offer.form, source.form, text.form).reason === 'ok']).toEqual([
+            offer.form, source.form, text.form, backed,
+          ]);
+        }
+  });
+
+  it('a generic term never proves a technology', () => {
+    for (const generic of forms.filter((f) => f.category))
+      for (const tech of forms.filter((f) => !f.category)) expect(normalizer.backedBy(generic.form).has(tech.canonical)).toBe(false);
   });
 });

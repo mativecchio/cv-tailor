@@ -81,6 +81,16 @@ describe('generate', () => {
   });
 });
 
+describe('generate with languages', () => {
+  it('lists a met language as the posting wrote it, and leaves out one below the level asked for', async () => {
+    const asked = { ...posting, requirements: [{ term: 'Inglés B2', priority: 'must' as const }, { term: 'English C1', priority: 'must' as const }] };
+    const { tailor } = setup({ llm: { extractPosting: async () => asked, tailorCV: async () => ({ ...draft, experiences: [] }) } });
+    const { cv, score } = await tailor.generate(await tailor.analyze());
+    expect(cv.skills).toEqual(['Inglés B2']);
+    expect(score.items.map((i) => i.status.kind)).toEqual(['literal', 'missing']);
+  });
+});
+
 describe('review', () => {
   it('puntúa el texto editado y avisa de lo que no respalda el perfil, sin quitarlo', async () => {
     const { tailor } = setup();
