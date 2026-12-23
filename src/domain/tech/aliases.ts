@@ -7,8 +7,8 @@
  *   mayúsculas exactas y como palabra completa, para evitar falsos positivos.
  * - `patterns`: regex sources, for forms a plain variant cannot express ("unit" in "unit/integration tests").
  *
- * Accents never count, and a space or a hyphen matches a space, a hyphen or nothing:
- * "back end" covers "back-end" and "backend".
+ * Accents never count, and a space or a hyphen matches a space, a hyphen or nothing: "back end"
+ * covers "back-end" and "backend". In a generic term it also matches " - ".
  */
 export interface TechEntry {
   canonical: string;
@@ -28,17 +28,17 @@ export interface TechCategory {
 }
 
 const KIND = '(?:unit|integration|e2e|end to end)';
-const AND = '\\s*(?:,\\s*(?:and|or)\\b|,|/|&|\\band\\b|\\bor\\b)\\s*';
+const AND = '\\s{0,4}(?:,\\s{0,4}(?:and|or)\\b|,|/|&|\\band\\b|\\bor\\b)\\s{0,4}';
 /** A kind of tests listed before others: "unit" in "unit, integration and e2e tests". */
-const listedBefore = (kind: string) => `${kind}(?=(?:${AND}${KIND})+[\\s-]+test(?:s|ing)?(?![A-Za-z0-9]))`;
+const listedBefore = (kind: string) => `${kind}(?=(?:${AND}${KIND})+[\\s-]{1,4}test(?:s|ing)?(?![A-Za-z0-9]))`;
 
 const KIND_ES = '(?:unit(?:ari[oa]s?)?|(?:de )?integracion|(?:de )?e2e|(?:de )?extremo a extremo)';
-const AND_ES = '\\s*(?:,|/|&|\\b[yeou]\\b)\\s*';
+const AND_ES = '\\s{0,4}(?:,|/|&|\\b(?:[yeou]|ni)\\b)\\s{0,4}';
 /** A kind of tests listed after others: "integración" in "tests unitarios y de integración". */
 const listedAfter = (kind: string) =>
   `(?<=(?<![A-Za-z0-9])(?:tests?|testing|pruebas?) ${KIND_ES}(?:${AND_ES}${KIND_ES})*${AND_ES}(?:de )?)${kind}`;
 
-const FRONT = 'front(?: end)?';
+const FRONT = 'front(?: end)?(?! office)';
 const AUTOMATED_ES = '(?:automatizad[oa]s?|automatic[oa]s?)';
 
 export const TECH_CATALOG: TechEntry[] = [
@@ -136,7 +136,7 @@ export const TECH_CATALOG: TechEntry[] = [
     preferred: 'Frontend tests',
     variants: ['Frontend tests', 'Front tests'],
     patterns: [
-      `(?:automated )?${FRONT} (?:automated )?test(?:s|ing)(?![\\s-]+library)`,
+      `(?:automated )?${FRONT} (?:automated )?test(?:s|ing)(?! library)`,
       `automated test(?:s|ing) (?:for|of) (?:the )?${FRONT}`,
       `(?:tests?|testing|pruebas?) (?:${AUTOMATED_ES} )?(?:de|del|en) (?:el )?${FRONT}`,
     ],
@@ -153,7 +153,7 @@ export const TECH_CATALOG: TechEntry[] = [
     canonical: 'backend',
     preferred: 'Backend',
     variants: ['Back end'],
-    patterns: ['desarrollo (?:de |en )?back(?: end)?'], // "back" alone is a common word
+    patterns: ['desarrollo (?:de |en )?back(?: end)?(?! (?:office|up|to)(?![a-z]))'], // "back" alone is a common word
     category: { backedBy: [], discipline: true },
   },
   { canonical: 'scrum', preferred: 'Scrum', variants: ['Scrum'], category: { backedBy: [] } },
@@ -163,7 +163,13 @@ export const TECH_CATALOG: TechEntry[] = [
     variants: ['Agile', 'Metodología ágil', 'Metodologías ágiles', 'Entorno ágil', 'Entornos ágiles', 'Desarrollo ágil'],
     category: { backedBy: [] },
   },
-  { canonical: 'teamwork', preferred: 'Teamwork', variants: ['Team work', 'Trabajo en equipo'], category: { backedBy: [] } },
+  {
+    canonical: 'teamwork',
+    preferred: 'Teamwork',
+    variants: ['Teamwork', 'Trabajo en equipo'],
+    patterns: ['(?<!\\b(?:the|a|an|our|my|their|your|whole|entire)\\s)team work'], // not "helped the team work faster"
+    category: { backedBy: [] },
+  },
   {
     canonical: 'bestPractices',
     preferred: 'Best practices',

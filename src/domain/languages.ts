@@ -14,6 +14,7 @@ const NAMES: Record<string, string[]> = {
   english: ['english', 'ingles'],
   spanish: ['spanish', 'espanol', 'castilian', 'castellano'],
   catalan: ['catalan'],
+  valencian: ['valencian', 'valenciano'],
   galician: ['galician', 'gallego'],
   basque: ['basque', 'euskera', 'vasco'],
   french: ['french', 'frances'],
@@ -34,6 +35,7 @@ const NAMES: Record<string, string[]> = {
   arabic: ['arabic', 'arabe'],
   hebrew: ['hebrew', 'hebreo'],
   hindi: ['hindi'],
+  czech: ['czech', 'checo'],
   chinese: ['chinese', 'chino', 'mandarin'],
   japanese: ['japanese', 'japones'],
   korean: ['korean', 'coreano'],
@@ -52,10 +54,14 @@ const LEVEL_WORDS = set(
 );
 const FILLER = set(
   'level nivel minimum minimo min at least al menos or o higher above superior mas plus language idioma lengua speaker ' +
-    'hablante spoken written hablado escrito in en de of with con a an un the el and y required imprescindible',
+    'hablante spoken written hablado escrito ' +
+    'conocimiento conocimientos dominio manejo knowledge command in en de del of with con a an un the el and y required imprescindible',
 );
 /** What may stand between a language and its level in a sentence. No "and": "B2 English and C1 Spanish". */
 const LINKS = set('level nivel at of de a an un is');
+/** The profile does not have the level these words introduce ("preparing for C1") or close ("C1 pending"). */
+const NOT_YET_BEFORE = set('preparing studying learning towards toward not no almost near preparando estudiando cursando hacia casi');
+const NOT_YET_AFTER = set('not yet pending pendiente todavia');
 
 const idsIn = (tokens: string[]) => [...new Set(tokens.flatMap((w) => ID_BY_NAME.get(w) ?? []))];
 
@@ -77,8 +83,11 @@ export function parseLanguage(term: string): LanguageRequirement | null {
 /** The overall level the profile declares: "B2 (listening C1)" is B2. null if it cannot be compared. */
 export function profileLevel(level: string): Cefr | 'native' | null {
   const overall = words(level.replace(/\([^)]*\)/g, ' '));
-  if (overall.some((w) => NATIVE.has(w)) && overall.every((w) => NATIVE.has(w) || FILLER.has(w))) return 'native';
-  const lowest = (tokens: string[]) => tokens.filter(isCefr).sort((a, b) => rank(a) - rank(b))[0];
+  const isNative = (w: string) => NATIVE.has(w) || FILLER.has(w) || /^(?:bilingual|bilingue|proficiency)$/.test(w);
+  if (overall.some((w) => NATIVE.has(w)) && overall.every(isNative)) return 'native';
+  const reached = (_: string, i: number, tokens: string[]) =>
+    !tokens.slice(Math.max(0, i - 2), i).some((w) => NOT_YET_BEFORE.has(w)) && !NOT_YET_AFTER.has(tokens[i + 1] ?? '');
+  const lowest = (tokens: string[]) => tokens.filter(reached).filter(isCefr).sort((a, b) => rank(a) - rank(b))[0];
   return lowest(overall) ?? lowest(words(level)) ?? null;
 }
 
@@ -94,21 +103,33 @@ export function languageBacking({ id, level }: LanguageRequirement, languages: M
   });
 }
 
-/** Does the text claim the language at the level asked for, or a higher one? Levels in words are not detected. */
-export function claimsLanguage(text: string, { id, level }: LanguageRequirement): boolean {
-  const tokens = words(text);
-  if (level === null) return idsIn(tokens).includes(id);
-  if (level === 'native' || level === 'words') return false;
+const names = (text: string, id: string) => idsIn(words(text)).includes(id);
 
-  const claimsFrom = (start: number, step: 1 | -1) => {
+/** The levels the text gives to the language, next to its name. Levels in words ("fluent") are not detected. */
+function claimedLevels(text: string, id: string): Array<Cefr | 'native'> {
+  const tokens = words(text);
+  const from = (start: number, step: 1 | -1) => {
+    const found: Array<Cefr | 'native'> = [];
     for (let i = start + step; i >= 0 && i < tokens.length; i += step) {
       const word = tokens[i]!;
-      if (isCefr(word) && rank(word) >= rank(level)) return true;
-      if (!isCefr(word) && !LINKS.has(word)) return false;
+      if (isCefr(word)) found.push(word);
+      else if (NATIVE.has(word) && tokens[i - 1] !== 'react') found.push('native');
+      else if (!LINKS.has(word)) break;
     }
-    return false;
+    return found;
   };
-  return tokens.some((w, i) => ID_BY_NAME.get(w) === id && (claimsFrom(i, 1) || claimsFrom(i, -1)));
+  return tokens.flatMap((w, i) => (ID_BY_NAME.get(w) === id ? [...from(i, 1), ...from(i, -1)] : []));
+}
+
+/** Whether the profile or the sources back what the text says of the language: that it is spoken, and how well. */
+export function backsLanguageClaims(text: string, id: string, sources: string[], languages: MasterProfile['languages']): boolean {
+  if (!names(text, id)) return true;
+  if (languageBacking({ id, level: null }, languages).length === 0 && !sources.some((s) => names(s, id))) return false;
+  return claimedLevels(text, id).every(
+    (level) =>
+      languageBacking({ id, level }, languages).length > 0 ||
+      sources.some((s) => claimedLevels(s, id).some((l) => rank(l) >= rank(level))),
+  );
 }
 
 export const languageSourceId = (name: string) => `language:${name}`;

@@ -1,4 +1,4 @@
-import { TECH_CATALOG } from '../src/domain/tech/aliases';
+import { FILLER_WORDS, TECH_CATALOG } from '../src/domain/tech/aliases';
 import { TechNormalizer } from '../src/domain/tech/normalizer';
 
 const n = new TechNormalizer();
@@ -215,8 +215,35 @@ describe('TechNormalizer.backedBy', () => {
     'Sin backend propio',
     'Worked with the backend team',
     'Coordinado con el equipo de backend',
+    'Coordinación con el equipo backend',
+    'Reuniones con los equipos de diseño y backend',
+    'Enlace del departamento de testing',
+    'Soporte al departamento del backend',
+    'Worked with the backend and design teams',
+    'Worked with backend squads',
+    'Supported the testing department',
+    'Collaborated with backend developers',
+    'Paired with back-end engineers',
+    'Helped full stack devs',
+    'Not backend',
+    'Legacy app without unit or integration tests',
+    'An app without any tests',
+    'No tengo experiencia en backend',
+    'Proyecto sin tests unitarios ni de integración',
+    'Desarrollo de back-office en PHP',
+    'Pruebas de front-office',
+    'Helped the team work faster',
   ])('"%s" states nothing', (text) => {
     expect(backs(text)).toEqual([]);
+  });
+
+  it.each([
+    ['Backend developer', ['backend']],
+    ['Not only backend', ['backend']],
+    ['No unit tests at first, so I added integration tests', ['integrationTests', 'testing']],
+    ['Team work', ['teamwork']],
+  ])('"%s" states %j', (text, expected) => {
+    expect(backs(text)).toEqual(expected);
   });
 
   it('an agile team is a way of working, not somebody else', () => {
@@ -232,5 +259,43 @@ describe('TechNormalizer.formatForCv with longer terms', () => {
   it('leaves generic and compound terms as the posting wrote them', () => {
     expect(n.formatForCv('testing', 'pruebas automatizadas')).toBe('pruebas automatizadas');
     expect(n.formatForCv('react+redux', 'React / Redux')).toBe('React / Redux');
+  });
+});
+
+describe('closed lists', () => {
+  it('only these entries prove a generic term', () => {
+    expect(Object.fromEntries(TECH_CATALOG.flatMap((e) => (e.category ? [[e.canonical, [...e.category.backedBy].sort()]] : [])))).toEqual({
+      testing: ['cypress', 'detox', 'e2eTests', 'frontTests', 'integrationTests', 'jest', 'pytest', 'rtl', 'selenium', 'tdd', 'unitTests', 'vitest'],
+      unitTests: ['jest', 'pytest', 'vitest'],
+      integrationTests: [],
+      e2eTests: ['cypress', 'detox', 'selenium'],
+      frontTests: ['cypress', 'detox', 'rtl', 'selenium'],
+      codeReview: [],
+      fullStack: [],
+      backend: [],
+      scrum: [],
+      agile: [],
+      teamwork: [],
+      bestPractices: [],
+      relationalDatabases: ['mariadb', 'mysql', 'oracleDatabase', 'postgresql', 'sqlServer', 'sqlite'],
+    });
+  });
+
+  it('only these words may surround a technology', () => {
+    const allowed =
+      'and con conocimiento conocimientos de del desarrollo development dominio e el en entorno entornos environment environments ' +
+      'experience experiencia familiarity habilidades in knowledge la las los manejo methodologies methodology metodologia ' +
+      'metodologias o of or plus principios principles skill skills the u understanding use using uso with working y';
+    expect([...FILLER_WORDS].sort().join(' ')).toBe(allowed);
+  });
+});
+
+describe('separators', () => {
+  it.each(['back-\nend', 'back_end', 'back\u00adend', 'back - end', 'back\n end'])('reads %j as backend', (text) => {
+    expect(canon(`Built ${text} services`)).toEqual(['backend']);
+  });
+
+  it('a dash between two words does not make a technology', () => {
+    expect(canon('Built with React - native look and feel')).toEqual(['react']);
   });
 });

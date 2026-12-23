@@ -24,14 +24,25 @@ const fold = (nfc: string) =>
     const base = char.normalize('NFD').replace(/\p{M}/gu, '');
     return base.length === 1 ? base : char;
   });
-/** A space in the catalogue is a space, a hyphen or nothing in the text. */
-const flexible = (source: string) => source.replace(/ /g, '(?:\\s+|-)?');
+/** What a space in the catalogue matches in the text. Bounded: long runs of spaces would be slow. */
+const SEPARATOR = '(?:\\s{1,4}|[_\\u00ad-]\\s{0,2})?';
+/** Generic terms also accept "full - stack"; "React - native look" is not React Native. */
+const GENERIC_SEPARATOR = '[\\s_\\u00ad-]{0,4}';
 
 /** Joins two requirements in one term. "backend tests" has none: it is a single requirement. */
 const COORDINATION = /[/,&+()]|\b(?:and|or|plus|y|e|o|u)\b/i;
-const DENIED_BEFORE = /\b(?:no|not|non|without|sin)[\s-]+$/i;
-const PEOPLE_BEFORE = /\b(?:equipos?|departamentos?) (?:de|del) $/i;
-const PEOPLE_AFTER = /^[\s-]+(?:teams?|squads?|departments?)\b/i;
+const LINK = '(?:\\s*(?:,|/|&|\\b(?:and|or|y|e|o|u)\\b)\\s*)';
+/** "without unit or integration tests", "no tengo experiencia en backend": only these words may stand in between. */
+const DENIED_BEFORE = new RegExp(
+  '\\b(?:no|not|non|without|never|sin|ningun|ninguna|nunca)[\\s-]+(?:(?:any|had|have|has|with|in|of|formal|prior|previous|experience|knowledge|' +
+    'tengo|tenia|hay|habia|ningun|ninguna|de|en|con|experiencia|conocimientos?|and|or|y|e|o|u|ni|' +
+    'unit|integration|e2e|tests?|testing|pruebas?|unitari[oa]s?|integracion|back-?end|front-?end)[\\s,/&-]+){0,8}$',
+  'i',
+);
+/** "equipo de backend", "equipos de diseño y backend". */
+const PEOPLE_BEFORE = new RegExp(`\\b(?:equipos?|departamentos?|desarrollador(?:es|as)|ingenier[oa]s) (?:de |del )?(?:\\w+${LINK}){0,3}$`, 'i');
+/** "backend team", "backend and design teams". Only the plural for roles: "Backend developer" is one's own. */
+const PEOPLE_AFTER = new RegExp(`^(?:${LINK}[\\w-]+){0,3}[\\s-]+(?:teams?|squads?|departments?|developers|engineers|devs)\\b`, 'i');
 
 export class TechNormalizer {
   private readonly byCanonical = new Map<string, TechEntry>();
@@ -40,6 +51,7 @@ export class TechNormalizer {
   constructor(catalog: TechEntry[] = TECH_CATALOG) {
     for (const entry of catalog) {
       this.byCanonical.set(entry.canonical, entry);
+      const flexible = (source: string) => source.replace(/ /g, entry.category ? GENERIC_SEPARATOR : SEPARATOR);
       for (const v of entry.variants) {
         // Espacios/guiones intercambiables: "React Native" ≈ "React-Native"
         const body = flexible(escape(fold(v.normalize('NFC'))).replace(/-/g, ' '));

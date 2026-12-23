@@ -203,6 +203,9 @@ describe('matchRequirements: what the profile already says', () => {
     ['Revisiones de código', 'Led code reviews'],
     ['Revisión de código', 'revision de codigo'],
     ['full stack', 'Fullstack development'],
+    ['Full-stack', 'Full - stack work'],
+    ['C#', 'Services in C Sharp'],
+    ['C++', 'Drivers in C plus plus'],
     ['Full-stack', 'Full\u2011stack development'],
     ['unit/integration tests', 'Wrote unit and integration tests'],
   ])('%s is met by "%s"', (term, text) => {

@@ -16,6 +16,12 @@ describe('parseLanguage', () => {
     ['Native Spanish', 'spanish', 'native'],
     ['Castellano', 'spanish', null],
     ['Inglés', 'english', null],
+    ['Conocimientos de inglés', 'english', null],
+    ['Dominio del inglés', 'english', null],
+    ['Knowledge of English', 'english', null],
+    ['Good command of English', 'english', 'words'],
+    ['Checo B1', 'czech', 'b1'],
+    ['Valenciano', 'valencian', null],
   ])('%s → %s %s', (term, id, level) => {
     expect(parseLanguage(term)).toEqual({ id, level });
   });
@@ -35,6 +41,13 @@ describe('profileLevel', () => {
     ['Native (C2)', 'native'],
     ['near-native', null],
     ['good', null],
+    ['Native or bilingual proficiency', 'native'],
+    ['Preparing C1', null],
+    ['Preparing for C1', null],
+    ['not C1 yet', null],
+    ['C1 pending', null],
+    ['B2, preparing C1', 'b2'],
+    ['Upper intermediate (B2)', 'b2'],
   ])('%s → %s', (level, expected) => {
     expect(profileLevel(level)).toBe(expected);
   });

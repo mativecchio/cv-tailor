@@ -86,6 +86,13 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['backend', 'Worked with the backend team', 'Worked with the backend team', 'ok'],
     ['backend', 'Worked with the backend team', 'Did backend work', 'unsupported-requirement'],
     ['backend', 'Built screens', 'Worked with the backend team', 'unsupported-requirement'],
+    ['backend', 'Worked with the backend team on APIs', 'Defined APIs with backend engineers', 'ok'],
+    ['backend', 'Coordinado con el equipo de backend', 'Coordinado con el equipo backend', 'ok'],
+    ['backend', 'Desarrollo de back-office en PHP', 'Backend development in PHP', 'unsupported-requirement'],
+    ['integration testing', 'App without unit or integration tests', 'Did integration testing', 'unsupported-requirement'],
+    ['Full-stack', 'Built screens', 'full - stack', 'unsupported-requirement'],
+    ['Full-stack', 'Built screens', 'full_stack', 'unsupported-requirement'],
+    ['C#', 'Built screens', 'Built screens in C Sharp', 'unsupported-requirement'],
   ])('offer %s, source "%s", text "%s" → %s', (offer, source, text, expected) => {
     expect(check(offer, source, text).reason).toBe(expected);
   });
@@ -97,6 +104,16 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['English C1', 'Led calls', 'English: B2 (listening C1)', 'ok'],
     ['Francés', 'App for the French market', 'App for the French market', 'ok'],
     ['Francés', 'Built an app', 'Built an app in French', 'unsupported-requirement'],
+    ['Francés B2', 'Built an app', 'Built an app in French', 'unsupported-requirement'],
+    ['English', 'Led calls', 'Led calls in English', 'ok'],
+    ['English', 'Led calls', 'Led calls in English C2', 'unsupported-requirement'],
+    ['English B2', 'Led calls', 'English (C2)', 'unsupported-requirement'],
+    ['English', 'Led calls', 'Native English speaker', 'unsupported-requirement'],
+    ['English', 'Taught C1 English', 'Taught English C1', 'ok'],
+    ['English', 'Led React Native calls', 'Led calls in English, B2 and React Native', 'ok'],
+    ['English', 'Built apps in React Native', 'React Native, English', 'ok'],
+    ['English', 'Led calls', 'Taught English classes at C1', 'ok'],
+    ['Fluent English', 'Led calls', 'Fluent English', 'unsupported-requirement'],
   ])('languages: offer %s, source "%s", text "%s" → %s', (offer, source, text, expected) => {
     expect(check(offer, source, text, english).reason).toBe(expected);
   });

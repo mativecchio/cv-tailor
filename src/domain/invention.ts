@@ -1,4 +1,4 @@
-import { claimsLanguage, languageBacking, parseLanguage } from './languages';
+import { backsLanguageClaims, languageBacking, parseLanguage } from './languages';
 import type { MasterProfile, RequirementMatch } from './model';
 import type { TechNormalizer } from './tech/normalizer';
 import { mentionsTerm } from './text';
@@ -26,13 +26,7 @@ export function inventionFinder(
   normalizer: TechNormalizer,
 ): (text: string, evidence: string[]) => Invention | undefined {
   const asked = new Set(matches.flatMap((m) => normalizer.resolve(m.postingForm)));
-  const uncatalogued = matches
-    .filter((m) => !m.known)
-    .map(({ postingForm }) => {
-      const language = parseLanguage(postingForm);
-      const mentioned = (text: string) => mentionsTerm(text, postingForm) || (language !== null && claimsLanguage(text, language));
-      return { postingForm, mentioned, declared: language !== null && languageBacking(language, profile.languages).length > 0 };
-    });
+  const uncatalogued = matches.filter((m) => !m.known).map((m) => ({ ...m, language: parseLanguage(m.postingForm) }));
 
   return (text, evidence) => {
     const allowed = [...evidence, ...profile.extraSkills];
@@ -53,7 +47,11 @@ export function inventionFinder(
     );
     if (generic) return { reason: 'unsupported-requirement', detail: generic.form };
 
-    const term = uncatalogued.find((t) => !t.declared && t.mentioned(text) && !allowed.some(t.mentioned));
+    const term = uncatalogued.find(({ postingForm, language }) => {
+      if (language && !backsLanguageClaims(text, language.id, allowed, profile.languages)) return true;
+      const declared = language !== null && languageBacking(language, profile.languages).length > 0;
+      return !declared && mentionsTerm(text, postingForm) && !allowed.some((a) => mentionsTerm(a, postingForm));
+    });
     return term && { reason: 'unsupported-requirement', detail: term.postingForm };
   };
 }
