@@ -233,6 +233,11 @@ describe('TechNormalizer.backedBy', () => {
     'Desarrollo de back-office en PHP',
     'Pruebas de front-office',
     'Helped the team work faster',
+    'Legacy app without unit, integration or e2e tests',
+    'No hice tests unitarios ni de integración',
+    'Did not write unit tests',
+    'Rolled the release back - end users kept working',
+    'Rolled the release back\u2014end users kept working',
   ])('"%s" states nothing', (text) => {
     expect(backs(text)).toEqual([]);
   });
@@ -242,6 +247,15 @@ describe('TechNormalizer.backedBy', () => {
     ['Not only backend', ['backend']],
     ['No unit tests at first, so I added integration tests', ['integrationTests', 'testing']],
     ['Team work', ['teamwork']],
+    ['Fostered a team work culture', ['teamwork']],
+    ['Improved our team work', ['teamwork']],
+    ['Built the backend and mentored engineers', ['backend']],
+    ['Did backend and led teams', ['backend']],
+    ['Lideré equipos ágiles y backend', ['backend']],
+    ['No frontend, backend only', ['backend']],
+    ['App with no tests, testing strategy defined from scratch', ['testing']],
+    ['App with no tests - testing strategy defined from scratch', ['testing']],
+    ['Apps in React\n          Native', ['reactNative']],
   ])('"%s" states %j', (text, expected) => {
     expect(backs(text)).toEqual(expected);
   });
@@ -291,7 +305,7 @@ describe('closed lists', () => {
 });
 
 describe('separators', () => {
-  it.each(['back-\nend', 'back_end', 'back\u00adend', 'back - end', 'back\n end'])('reads %j as backend', (text) => {
+  it.each(['back-\nend', 'back_end', 'back\u00adend', 'back\n end'])('reads %j as backend', (text) => {
     expect(canon(`Built ${text} services`)).toEqual(['backend']);
   });
 

@@ -8,7 +8,7 @@
  * - `patterns`: regex sources, for forms a plain variant cannot express ("unit" in "unit/integration tests").
  *
  * Accents never count, and a space or a hyphen matches a space, a hyphen or nothing: "back end"
- * covers "back-end" and "backend". In a generic term it also matches " - ".
+ * covers "back-end" and "backend".
  */
 export interface TechEntry {
   canonical: string;
@@ -148,7 +148,7 @@ export const TECH_CATALOG: TechEntry[] = [
     variants: ['Code review', 'Code reviews', 'Code reviewing', 'Revisión de código', 'Revisiones de código'],
     category: { backedBy: [] },
   },
-  { canonical: 'fullStack', preferred: 'Full stack', variants: ['Full stack'], category: { backedBy: [], discipline: true } },
+  { canonical: 'fullStack', preferred: 'Full stack', variants: ['Full stack'], patterns: ['full\\s-\\sstack'], category: { backedBy: [], discipline: true } },
   {
     canonical: 'backend',
     preferred: 'Backend',
@@ -167,7 +167,8 @@ export const TECH_CATALOG: TechEntry[] = [
     canonical: 'teamwork',
     preferred: 'Teamwork',
     variants: ['Teamwork', 'Trabajo en equipo'],
-    patterns: ['(?<!\\b(?:the|a|an|our|my|their|your|whole|entire)\\s)team work'], // not "helped the team work faster"
+    // Not the verb: "helped the team work faster"
+    patterns: ['team work(?! (?:faster|better|together|on|with|more|smoothly|efficiently|remotely|well|towards?)(?![a-z]))'],
     category: { backedBy: [] },
   },
   {

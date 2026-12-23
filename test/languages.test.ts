@@ -46,6 +46,10 @@ describe('profileLevel', () => {
     ['Preparing for C1', null],
     ['not C1 yet', null],
     ['C1 pending', null],
+    ['Studying for C1', null],
+    ['Learning (A2)', 'a2'],
+    ['Studying, B1', 'b1'],
+    ['B2, not certified', 'b2'],
     ['B2, preparing C1', 'b2'],
     ['Upper intermediate (B2)', 'b2'],
   ])('%s → %s', (level, expected) => {

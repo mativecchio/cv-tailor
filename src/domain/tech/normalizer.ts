@@ -20,29 +20,47 @@ const wrap = (body: string) => `(?<![A-Za-z0-9])${body}(?![A-Za-z0-9])`;
 /** Without accents and with plain hyphens. Keeps the length of an NFC text, so positions stay valid. */
 const fold = (nfc: string) =>
   nfc.replace(/[^\x00-\x7f]/g, (char) => {
-    if (/[\u2010-\u2015]/.test(char)) return '-';
+    if (/[\u2010-\u2013]/.test(char)) return '-';
+    if (/[\u2014\u2015]/.test(char)) return ','; // a long dash separates clauses, not words
     const base = char.normalize('NFD').replace(/\p{M}/gu, '');
     return base.length === 1 ? base : char;
   });
-/** What a space in the catalogue matches in the text. Bounded: long runs of spaces would be slow. */
-const SEPARATOR = '(?:\\s{1,4}|[_\\u00ad-]\\s{0,2})?';
-/** Generic terms also accept "full - stack"; "React - native look" is not React Native. */
-const GENERIC_SEPARATOR = '[\\s_\\u00ad-]{0,4}';
+/** What a space in the catalogue matches in the text: also "back-" at the end of a line, but not "release back - end users". */
+const SEPARATOR = '(?:\\s+|[_\\u00ad-]\\s{0,2})?';
 
 /** Joins two requirements in one term. "backend tests" has none: it is a single requirement. */
 const COORDINATION = /[/,&+()]|\b(?:and|or|plus|y|e|o|u)\b/i;
 const LINK = '(?:\\s*(?:,|/|&|\\b(?:and|or|y|e|o|u)\\b)\\s*)';
-/** "without unit or integration tests", "no tengo experiencia en backend": only these words may stand in between. */
-const DENIED_BEFORE = new RegExp(
-  '\\b(?:no|not|non|without|never|sin|ningun|ninguna|nunca)[\\s-]+(?:(?:any|had|have|has|with|in|of|formal|prior|previous|experience|knowledge|' +
-    'tengo|tenia|hay|habia|ningun|ninguna|de|en|con|experiencia|conocimientos?|and|or|y|e|o|u|ni|' +
-    'unit|integration|e2e|tests?|testing|pruebas?|unitari[oa]s?|integracion|back-?end|front-?end)[\\s,/&-]+){0,8}$',
+const DISCIPLINE =
+  '(?:front-?end|back-?end|full-?stack|testing|qa|design|diseno|mobile|movil|web|android|ios|product|producto|data|datos|devops|' +
+  'platform|plataforma|infrastructure|infraestructura|ux|ui)';
+/** "equipo de backend", "equipos de diseño y backend". */
+const PEOPLE_BEFORE = new RegExp(
+  `\\b(?:equipos?|departamentos?|desarrollador(?:es|as)|ingenier[oa]s) (?:de |del )?(?:${DISCIPLINE}${LINK}){0,3}$`,
   'i',
 );
-/** "equipo de backend", "equipos de diseño y backend". */
-const PEOPLE_BEFORE = new RegExp(`\\b(?:equipos?|departamentos?|desarrollador(?:es|as)|ingenier[oa]s) (?:de |del )?(?:\\w+${LINK}){0,3}$`, 'i');
 /** "backend team", "backend and design teams". Only the plural for roles: "Backend developer" is one's own. */
-const PEOPLE_AFTER = new RegExp(`^(?:${LINK}[\\w-]+){0,3}[\\s-]+(?:teams?|squads?|departments?|developers|engineers|devs)\\b`, 'i');
+const PEOPLE_AFTER = new RegExp(`^(?:${LINK}${DISCIPLINE}){0,3}[\\s-]+(?:teams?|squads?|departments?|developers|engineers|devs)\\b`, 'i');
+
+/** The only words that may stand between a denial and what it denies. */
+const DENIED_WORDS =
+  '(?:any|had|have|has|did|do|write|written|with|in|of|formal|prior|previous|experience|knowledge|' +
+  'tengo|tenia|hay|habia|hice|hago|hicimos|escribi|escribo|ningun|ninguna|de|en|con|experiencia|conocimientos?|and|or|nor|y|e|o|u|ni|' +
+  'unit|integration|e2e|tests?|testing|pruebas?|unitari[oa]s?|integracion|back-?end|front-?end)';
+const denial = (between: string) => new RegExp(`\\b(?:no|not|non|without|never|sin|ningun|ninguna|nunca)(?:\\s+|-)(?:${DENIED_WORDS}${between}){0,8}$`, 'i');
+const DENIED_BEFORE = denial('(?:\\s+|-|\\s*[/&]\\s*)');
+const DENIED_LIST_BEFORE = denial('(?:\\s+|-|\\s*[/&,]\\s*)');
+/** A comma carries the denial only inside a list with "or": "no frontend, backend only" does state backend. */
+const LIST_ENDS_BEFORE = /\b(?:or|nor|o|u|ni)\s+(?:de\s+)?$/i;
+const LIST_GOES_ON = /^(?:\s+(?:tests?|testing))?(?:\s*,\s*[\w-]+){0,3}\s*,?\s+(?:or|nor|o|u|ni)\b/i;
+const NI_BEFORE = /\bni\s+(?:(?:de|en|con|siquiera)\s+)?$/i;
+
+const isDenied = (before: string, after: string) =>
+  NI_BEFORE.test(before) ||
+  DENIED_BEFORE.test(before) ||
+  (DENIED_LIST_BEFORE.test(before) && (LIST_ENDS_BEFORE.test(before) || LIST_GOES_ON.test(after)));
+
+const flexible = (source: string) => source.replace(/ /g, SEPARATOR);
 
 export class TechNormalizer {
   private readonly byCanonical = new Map<string, TechEntry>();
@@ -51,7 +69,6 @@ export class TechNormalizer {
   constructor(catalog: TechEntry[] = TECH_CATALOG) {
     for (const entry of catalog) {
       this.byCanonical.set(entry.canonical, entry);
-      const flexible = (source: string) => source.replace(/ /g, entry.category ? GENERIC_SEPARATOR : SEPARATOR);
       for (const v of entry.variants) {
         // Espacios/guiones intercambiables: "React Native" ≈ "React-Native"
         const body = flexible(escape(fold(v.normalize('NFC'))).replace(/-/g, ' '));
@@ -119,8 +136,9 @@ export class TechNormalizer {
       const category = this.byCanonical.get(canonical)?.category;
       if (!category) return true;
       const before = folded.slice(0, index);
-      if (DENIED_BEFORE.test(before)) return false;
-      return !(category.discipline && (PEOPLE_BEFORE.test(before) || PEOPLE_AFTER.test(folded.slice(index + form.length))));
+      const after = folded.slice(index + form.length);
+      if (isDenied(before, after)) return false;
+      return !(category.discipline && (PEOPLE_BEFORE.test(before) || PEOPLE_AFTER.test(after)));
     });
   }
 

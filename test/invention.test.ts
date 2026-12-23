@@ -114,6 +114,16 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['English', 'Built apps in React Native', 'React Native, English', 'ok'],
     ['English', 'Led calls', 'Taught English classes at C1', 'ok'],
     ['Fluent English', 'Led calls', 'Fluent English', 'unsupported-requirement'],
+    ['English', 'Native French, led calls', 'French (native), English (B2)', 'ok'],
+    ['English', 'Led calls in C1 French', 'B2 English, C1 French', 'ok'],
+    ['English', 'Led calls in C1 French', 'B2 English C1 French', 'ok'],
+    ['English', 'Led calls in C1 French', 'English B2 French C1', 'ok'],
+    ['English', 'Led calls in C2 French', 'French C2 / English C2', 'unsupported-requirement'],
+    ['English', 'French C2, English B2', 'English C2', 'unsupported-requirement'],
+    ['English', 'Led calls', 'English, C2', 'unsupported-requirement'],
+    ['English', 'Led calls', 'English, native', 'unsupported-requirement'],
+    ['English', 'Led calls', 'Led calls in English, native Android development', 'ok'],
+    ['English', 'Led calls', 'English native apps', 'ok'],
   ])('languages: offer %s, source "%s", text "%s" → %s', (offer, source, text, expected) => {
     expect(check(offer, source, text, english).reason).toBe(expected);
   });
