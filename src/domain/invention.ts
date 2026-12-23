@@ -26,7 +26,8 @@ export function inventionFinder(
   normalizer: TechNormalizer,
 ): (text: string, evidence: string[]) => Invention | undefined {
   const asked = new Set(matches.flatMap((m) => normalizer.resolve(m.postingForm)));
-  const uncatalogued = matches.filter((m) => !m.known).map((m) => ({ ...m, language: parseLanguage(m.postingForm) }));
+  // "Back - end" is read as a term, not in running text: there it is looked for literally
+  const literal = matches.filter((m) => !m.known || /\s-\s/.test(m.postingForm)).map((m) => ({ ...m, language: parseLanguage(m.postingForm) }));
 
   return (text, evidence) => {
     const allowed = [...evidence, ...profile.extraSkills];
@@ -47,8 +48,10 @@ export function inventionFinder(
     );
     if (generic) return { reason: 'unsupported-requirement', detail: generic.form };
 
-    const term = uncatalogued.find(({ postingForm, language }) => {
+    const term = literal.find(({ postingForm, language }) => {
       if (language && !backsLanguageClaims(text, language.id, allowed, profile.languages)) return true;
+      const parts = normalizer.resolve(postingForm);
+      if (parts.length > 0 && parts.every((c) => backed.has(c))) return false;
       const declared = language !== null && languageBacking(language, profile.languages).length > 0;
       return !declared && mentionsTerm(text, postingForm) && !allowed.some((a) => mentionsTerm(a, postingForm));
     });

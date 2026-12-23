@@ -92,6 +92,9 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['integration testing', 'App without unit or integration tests', 'Did integration testing', 'unsupported-requirement'],
     ['Full-stack', 'Built screens', 'full - stack', 'unsupported-requirement'],
     ['Full-stack', 'Built screens', 'full_stack', 'unsupported-requirement'],
+    ['Back - end', 'Built screens', 'Back - end development', 'unsupported-requirement'],
+    ['Back - end', 'Built the backend', 'Back - end development', 'ok'],
+    ['Scrum & Back - end', 'Used Scrum', 'Scrum & Back - end', 'unsupported-requirement'],
     ['C#', 'Built screens', 'Built screens in C Sharp', 'unsupported-requirement'],
   ])('offer %s, source "%s", text "%s" → %s', (offer, source, text, expected) => {
     expect(check(offer, source, text).reason).toBe(expected);
@@ -129,6 +132,11 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['English', 'Led calls in native Spanish', 'Fluent Spanish - C2 English', 'unsupported-requirement'],
     ['English', 'Led calls in native Spanish', 'Native Spanish, English B1/B2', 'ok'],
     ['English', 'Led calls', 'C2, English', 'unsupported-requirement'],
+    ['English', 'Led calls in native Spanish', 'English - C2, Spanish - Native', 'unsupported-requirement'],
+    ['English', 'Led calls in native Spanish', 'English C2 Spanish native', 'unsupported-requirement'],
+    ['English', 'Led calls in native Spanish', 'English - B2, Spanish - Native', 'ok'],
+    ['English', 'Spanish - Native, English - B2', 'Native English speaker', 'unsupported-requirement'],
+    ['English', 'Led calls', 'Led calls in English, native integrations', 'ok'],
     ['English', 'Led calls', 'Level C2 | English', 'unsupported-requirement'],
     ['English', 'Led calls', 'English level, C2', 'unsupported-requirement'],
     ['English', 'Led calls', 'English (fluent, C2)', 'unsupported-requirement'],

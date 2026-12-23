@@ -170,6 +170,7 @@ describe('TechNormalizer.resolve: what is left around the technology', () => {
     ['Redux and React', ['react', 'redux']],
     ['React & unit tests', ['react', 'unitTests']],
     ['Back - end', ['backend']],
+    ['Scrum \u2014 Agile', ['agile', 'scrum']],
     ['End - to - end tests', ['e2eTests']],
   ])('%s → %j', (term, expected) => {
     expect(n.resolve(term)).toEqual(expected);
@@ -247,6 +248,13 @@ describe('TechNormalizer.backedBy', () => {
     'Reuniones con los equipos de marketing y backend',
     'Helped the team work independently',
     'Made the whole team work in parallel',
+    'Helped the QA team work better',
+    'Enabled the team work remotely',
+    'Proyecto sin documentación ni siquiera tests unitarios',
+    'Did not write\nunit tests',
+    'No tengo experiencia ni hice backend',
+    'Did not have or write unit tests',
+    'Colaboré con desarrolladores frontend y backend',
     'Rolled the release back - end users kept working',
     'Rolled the release back\u2014end users kept working',
   ])('"%s" states nothing', (text) => {
@@ -265,6 +273,9 @@ describe('TechNormalizer.backedBy', () => {
     ['Lideré equipos ágiles y backend', ['backend']],
     ['Strong team work with designers', ['teamwork']],
     ['There were no tests and did backend', ['backend']],
+    ['Own the backend and lead teams', ['backend']],
+    ['Built the backend, mentoring engineers', ['backend']],
+    ['Trabajé en el equipo de pagos, backend en Node.js', ['backend', 'nodejs']],
     ['No había tests y escribí pruebas unitarias', ['testing', 'unitTests']],
     ['Migrated with no downtime and built the backend', ['backend']],
     ['Built the backend \u2014 mobile developers relied on it', ['backend']],

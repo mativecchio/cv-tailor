@@ -29,13 +29,18 @@ const fold = (nfc: string) =>
 const SEPARATOR = '(?:\\s+|[_\\u00ad-]\\s{0,2})?';
 
 /** Joins two requirements in one term. "backend tests" has none: it is a single requirement. */
-const COORDINATION = /[/,&+()]|\b(?:and|or|plus|y|e|o|u)\b/i;
-const LINK = '(?:\\s*(?:,|/|&|\\b(?:and|or|y|e|o|u)\\b)\\s*)';
+const COORDINATION = /[/,;&+()]|\b(?:and|or|plus|y|e|o|u)\b/i;
+const AND = '\\s*(?:/|&|\\b(?:and|or|y|e|o|u)\\b)\\s*';
+const LINK = `(?:\\s*,\\s*|${AND})`;
 /** A word in a list of teams, but not a verb: "did the backend and led teams". */
-const LISTED = '(?!(?:led|ran|built|taught|\\w+ed)\\b)[\\w-]+';
-/** "equipo backend", "equipos de diseño y backend". */
+const LISTED = '(?!(?:led|leads?|ran|run|built|taught|grew|manages?|mentors?|\\w+ed|(?!marketing|testing|engineering)\\w+ing)\\b)[\\w-]+';
+const DISCIPLINE = '(?:front-?end|back-?end|full-?stack|testing|qa|mobile|movil|web|android|ios|data|devops)';
+/** "equipo backend", "equipos de diseño y backend". In "en el equipo de pagos, backend en Node" it is one's own. */
 const PEOPLE_BEFORE = new RegExp(
-  `\\b(?:equipos?|departamentos?|desarrollador(?:es|as)|ingenier[oa]s) (?:(?:de|del) (?:${LISTED}${LINK}){0,3})?$`,
+  '\\b(?:' +
+    `(?:equipo|departamento) (?:(?:de|del) )?(?:${LISTED}${AND}){0,3}|` +
+    `(?:equipos|departamentos|desarrollador(?:es|as)|ingenier[oa]s) (?:(?:de|del) (?:${LISTED}${LINK}){0,3}|(?:${DISCIPLINE}${LINK}){0,3})` +
+    ')$',
   'i',
 );
 /** "backend team", "backend and design teams". Only the plural for roles: "Backend developer" is one's own. */
@@ -45,9 +50,11 @@ const PEOPLE_AFTER = new RegExp(`^(?:${LINK}${LISTED}){0,3}[\\s-]+(?:teams?|squa
  * through a verb of its own and these words, commas included. "No frontend, backend only" is lost: a
  * requirement wrongly shown as unmet can be seen and fixed; one wrongly met ends up in the CV.
  */
+const DENIED_VERB = '(?:had|have|has|did|do|write|written|tengo|tenia|hay|habia|hice|hago|hicimos|escribi|escribo)\\s+';
 const DENIED_BEFORE = new RegExp(
-  '(?:\\b(?:no|not|non|without|never|sin|ningun|ninguna|nunca)[\\s-]+(?:(?:had|have|has|did|do|write|written|tengo|tenia|hay|habia|hice|hago|hicimos|escribi|escribo) )?|\\bni )' +
-    '(?:(?:any|with|in|of|formal|prior|previous|experience|knowledge|ningun|ninguna|de|en|con|experiencia|conocimientos?|' +
+  `(?:\\b(?:no|not|non|without|never|sin|ningun|ninguna|nunca)[\\s-]+|\\bni\\s+)(?:${DENIED_VERB})?` +
+    `(?:(?:or|nor|ni)\\s+${DENIED_VERB}|` +
+    '(?:any|with|in|of|formal|prior|previous|experience|knowledge|siquiera|ningun|ninguna|de|en|con|experiencia|conocimientos?|' +
     'and|or|nor|y|e|o|u|ni|unit|integration|e2e|tests?|testing|pruebas?|unitari[oa]s?|integracion|back-?end|front-?end)[\\s,/&-]+){0,8}$',
   'i',
 );
