@@ -43,6 +43,11 @@ describe('profileLevel', () => {
     ['Native', 'native'],
     ['Nativo', 'native'],
     ['Native (C2)', 'native'],
+    ['C1/Native', 'c1'],
+    ['B2, listening native', 'b2'],
+    ['C1 Advanced (CAE)', 'c1'],
+    ['C1 (IELTS 7.5)', 'c1'],
+    ['B2 (listening comprehension C1)', 'b2'],
     ['Native or bilingual proficiency', 'native'],
   ])('%s → %s', (level, expected) => {
     expect(profileLevel(level)).toBe(expected);
@@ -52,6 +57,7 @@ describe('profileLevel', () => {
     'good',
     'near-native',
     'Good (listening C1)',
+    'Conversational with native speaker',
     'Preparing C1',
     'Working on C1',
     'Estudiando el C1',

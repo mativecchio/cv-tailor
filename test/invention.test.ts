@@ -93,6 +93,9 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['Full-stack', 'Built screens', 'full - stack', 'unsupported-requirement'],
     ['Full-stack', 'Built screens', 'full_stack', 'unsupported-requirement'],
     ['Back - end', 'Built screens', 'Back - end development', 'unsupported-requirement'],
+    ['Back - end', 'Built screens', 'Did backend work', 'unsupported-requirement'],
+    ['Back - end', 'Worked with the back-end team', 'Did back-end work', 'unsupported-requirement'],
+    ['Back - end', 'Built the backend', 'Back - end development', 'ok'],
     ['C#', 'Built screens', 'Built screens in C Sharp', 'unsupported-requirement'],
   ])('offer %s, source "%s", text "%s" → %s', (offer, source, text, expected) => {
     expect(check(offer, source, text).reason).toBe(expected);
@@ -141,6 +144,9 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['English', 'Led calls in C1 French', 'English (fluent, C2) - French (B1)', 'unsupported-requirement'],
     ['English', 'Led calls in native Spanish', 'English, C2 - Spanish, B1', 'unsupported-requirement'],
     ['English', 'Led calls', 'English - Native (UK)', 'unsupported-requirement'],
+    ['English', 'Led calls', 'Speaking C2 English daily', 'unsupported-requirement'],
+    ['English', 'B2 English C1 French', 'English C1 French B1', 'unsupported-requirement'],
+    ['English', 'English (C1 English certificate)', 'English C1', 'ok'],
     ['Italian', 'Spoke B1 Italian', 'English: B2 (listening C1). Italian: B1', 'ok'],
     ['Italian', 'Spoke B1 Italian', 'English: B2. Italian: C1', 'unsupported-requirement'],
     ['English', 'Led calls', 'English, native since birth', 'unsupported-requirement'],

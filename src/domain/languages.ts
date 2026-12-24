@@ -1,5 +1,5 @@
 import type { MasterProfile } from './model';
-import { words } from './text';
+import { mentionsTerm, words } from './text';
 
 type Cefr = 'a1' | 'a2' | 'b1' | 'b2' | 'c1' | 'c2';
 type Level = Cefr | 'native';
@@ -65,11 +65,11 @@ const SOFTWARE = set(
   'android ios mobile movil app apps application applications module modules development desktop code ui integration integrations ' +
     'sdk sdks kotlin swift feature features component components bridge bridges',
 );
-const SKILLS = set('listening reading speaking writing oral comprension lectura escucha escritura');
+const SKILLS = set('listening reading speaking writing oral comprension comprehension lectura escucha escritura');
 /** Besides levels, all a profile level may say. Any other word ("preparing C1", "C1, pending") makes it unclear. */
 const PLAIN = new Set([
   ...NATIVE, ...LEVEL_WORDS, ...FILLER, ...SKILLS,
-  ...'upper lower full limited working certified certificate certificado cambridge ielts toefl'.split(' '),
+  ...'upper lower full limited working certified certificate certificado cambridge ielts toefl cae cpe fce eoi dele delf'.split(' '),
 ]);
 
 const idsIn = (tokens: string[]) => [...new Set(tokens.flatMap((w) => ID_BY_NAME.get(w) ?? []))];
@@ -91,9 +91,10 @@ export function parseLanguage(term: string): LanguageRequirement | null {
 
 /** The overall level the profile declares: "B2 (listening C1)" is B2. null if it is not clear. */
 export function profileLevel(level: string): Level | null {
-  if (!words(level).every((w) => isCefr(w) || PLAIN.has(w))) return null;
+  if (!words(level).every((w) => isCefr(w) || PLAIN.has(w) || /^\d+$/.test(w))) return null;
   const overall = words(level.replace(/\([^)]*\)/g, ' '));
-  if (overall.some((w) => NATIVE.has(w))) return 'native';
+  const isNative = (w: string) => NATIVE.has(w) || FILLER.has(w) || w === 'c2' || w.startsWith('biling') || w === 'proficiency';
+  if (overall.some((w) => NATIVE.has(w)) && overall.every(isNative)) return 'native';
   const lowest = (tokens: string[]) => tokens.filter(isCefr).sort((a, b) => rank(a) - rank(b))[0];
   return lowest(overall) ?? (words(level).some((w) => SKILLS.has(w)) ? null : (lowest(words(level)) ?? null));
 }
@@ -146,13 +147,14 @@ function claimedLevels(text: string): Array<{ level: Level; ids: string[] }> {
   return tokens.flatMap((word, i) => {
     const isNativeLevel = NATIVE.has(word) && tokens[i - 1] !== 'react' && !SOFTWARE.has(tokens[i + 1] ?? '');
     const level: Level | null = isCefr(word) ? word : isNativeLevel ? 'native' : null;
-    // In "English: B2 (listening C1). Italian: B1", C1 is the level of a skill
-    if (level === null || SKILLS.has(tokens[i - 1] ?? '')) return [];
+    if (level === null) return [];
     const [left, right] = [neighbour(tokens, i, -1), neighbour(tokens, i, 1)];
+    // In "English: B2 (listening C1). Italian: B1", C1 is the level of a skill; in "speaking C2 English", of English
+    if (SKILLS.has(tokens[i - 1] ?? '') && right?.distance !== 0) return [];
     // Clear when only one is attached to the level, or in "English - B2, Spanish - Native"
     if (left && right && left.distance < right.distance) return [{ level, ids: [left.id] }];
     if (left && right && right.distance === 0 && left.distance > 0) return [{ level, ids: [right.id] }];
-    return [{ level, ids: [left, right].flatMap((side) => side?.id ?? []) }];
+    return [{ level, ids: [...new Set([left, right].flatMap((side) => side?.id ?? []))] }];
   });
 }
 
@@ -160,15 +162,11 @@ function claimedLevels(text: string): Array<{ level: Level; ids: string[] }> {
 export function backsLanguageClaims(text: string, id: string, sources: string[], languages: MasterProfile['languages']): boolean {
   if (!names(text, id)) return true;
   if (languageBacking({ id, level: null }, languages).length === 0 && !sources.some((s) => names(s, id))) return false;
-  const stated = sources.flatMap(claimedLevels);
+  if (sources.some((s) => mentionsTerm(s, text))) return true; // copied as it is
+  const stated = sources.flatMap(claimedLevels).filter((s) => s.ids.length === 1 && s.ids[0] === id);
   return claimedLevels(text)
     .filter((claim) => claim.ids.includes(id))
-    .every(
-      ({ level, ids }) =>
-        languageBacking({ id, level }, languages).length > 0 ||
-        // An unclear level in the source only backs the same words
-        stated.some((s) => (s.ids.length === 1 ? s.ids[0] === id && rank(s.level) >= rank(level) : s.level === level && `${s.ids}` === `${ids}`)),
-    );
+    .every(({ level }) => languageBacking({ id, level }, languages).length > 0 || stated.some((s) => rank(s.level) >= rank(level)));
 }
 
 export const languageSourceId = (name: string) => `language:${name}`;

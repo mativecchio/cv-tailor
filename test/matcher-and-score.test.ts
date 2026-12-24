@@ -191,6 +191,8 @@ describe('matchRequirements: what the profile already says', () => {
     ['Jest', 'Did unit testing'],
     ['PostgreSQL', 'Used relational databases'],
     ['backend', 'Worked with the backend team'],
+    ['Back - end', 'No back-end experience'],
+    ['backend', 'Rolled the release back - end users kept working'],
   ])('%s is not met by "%s"', (term, text) => {
     expect(isMet(term, { bullets: [text] })).toBe(false);
     expect(isMet(term, { extraSkills: [text] })).toBe(false);

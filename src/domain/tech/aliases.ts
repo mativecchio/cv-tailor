@@ -153,7 +153,10 @@ export const TECH_CATALOG: TechEntry[] = [
     canonical: 'backend',
     preferred: 'Backend',
     variants: ['Back end'],
-    patterns: ['desarrollo (?:de |en )?back(?: end)?(?! (?:office|up|to)(?![a-z]))'], // "back" alone is a common word
+    patterns: [
+      'desarrollo (?:de |en )?back(?: end)?(?! (?:office|up|to)(?![a-z]))', // "back" alone is a common word
+      'back\\s-\\send(?!\\s(?:users?|customers?|clients?|of|to)(?![a-z]))', // not "rolled back - end users"
+    ],
     category: { backedBy: [], discipline: true },
   },
   { canonical: 'scrum', preferred: 'Scrum', variants: ['Scrum'], category: { backedBy: [] } },
