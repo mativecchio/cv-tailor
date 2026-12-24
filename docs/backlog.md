@@ -123,6 +123,14 @@ The panel gets a "Needs attention" counter with next/previous in QUICK-20261219-
 
 QUICK-20261219-open-question-answers drafts every open question in one call. A per-row "Regenerate" would redraft one answer without touching the others. It brings a second late-answer case: a result for one row arriving while another is being edited. Same guard and same rules: start unselected, never overwrite a row the user edited.
 
+### CVT-15 — Wordings the matcher and the guard still misread
+
+**Status:** ready · **Horizon:** later · **Lane:** product
+**Depends on:** — · **Needs you:** —
+**Area:** matcher · **Opened:** 2026-12-24
+
+The matcher reads free text with fixed rules, so some wordings will always slip through. When in doubt they err towards ✗ or a visible rejection. Known and left on purpose: "Back - end" in a posting (spaced hyphen) is only searched literally; "No frontend, backend only", "Lideré un equipo ágil y backend" and "en el equipo de pagos, backend" do not state backend; "B2 English C1 French" without punctuation is rejected unless the source says the same; a language level in words ("fluent") is not checked in generated text; a language counts only from the profile's `languages`. Do not add a rule per sentence: collect cases seen in real postings or CVs first, and take one only if it lets a false claim through or shows up often. If they pile up, consider asking the LLM to classify each claim, with the guard as the final check.
+
 ## Done
 
 | Item | Closed | Commit |

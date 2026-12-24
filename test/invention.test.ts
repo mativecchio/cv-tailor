@@ -93,8 +93,6 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['Full-stack', 'Built screens', 'full - stack', 'unsupported-requirement'],
     ['Full-stack', 'Built screens', 'full_stack', 'unsupported-requirement'],
     ['Back - end', 'Built screens', 'Back - end development', 'unsupported-requirement'],
-    ['Back - end', 'Built the backend', 'Back - end development', 'ok'],
-    ['Scrum & Back - end', 'Used Scrum', 'Scrum & Back - end', 'unsupported-requirement'],
     ['C#', 'Built screens', 'Built screens in C Sharp', 'unsupported-requirement'],
   ])('offer %s, source "%s", text "%s" → %s', (offer, source, text, expected) => {
     expect(check(offer, source, text).reason).toBe(expected);
@@ -119,7 +117,9 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['Fluent English', 'Led calls', 'Fluent English', 'unsupported-requirement'],
     ['English', 'Native French, led calls', 'French (native), English (B2)', 'ok'],
     ['English', 'Led calls in C1 French', 'B2 English, C1 French', 'ok'],
-    ['English', 'Led calls in C1 French', 'B2 English C1 French', 'ok'],
+    // No clear owner for C1: rejected, unless the source says exactly that
+    ['English', 'Led calls in C1 French', 'B2 English C1 French', 'unsupported-requirement'],
+    ['English', 'B2 English C1 French', 'B2 English C1 French', 'ok'],
     ['English', 'Led calls in C1 French', 'English B2 French C1', 'ok'],
     ['English', 'Led calls in C2 French', 'French C2 / English C2', 'unsupported-requirement'],
     ['English', 'French C2, English B2', 'English C2', 'unsupported-requirement'],
@@ -137,6 +137,11 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['English', 'Led calls in native Spanish', 'English - B2, Spanish - Native', 'ok'],
     ['English', 'Spanish - Native, English - B2', 'Native English speaker', 'unsupported-requirement'],
     ['English', 'Led calls', 'Led calls in English, native integrations', 'ok'],
+    ['English', 'Led calls in native Spanish', 'Native Spanish, English C2 French B1', 'unsupported-requirement'],
+    ['English', 'Led calls in C1 French', 'English (fluent, C2) - French (B1)', 'unsupported-requirement'],
+    ['English', 'Led calls in native Spanish', 'English, C2 - Spanish, B1', 'unsupported-requirement'],
+    ['English', 'Led calls', 'English - Native (UK)', 'unsupported-requirement'],
+    ['English', 'Led calls', 'English, native since birth', 'unsupported-requirement'],
     ['English', 'Led calls', 'Level C2 | English', 'unsupported-requirement'],
     ['English', 'Led calls', 'English level, C2', 'unsupported-requirement'],
     ['English', 'Led calls', 'English (fluent, C2)', 'unsupported-requirement'],

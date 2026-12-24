@@ -169,9 +169,7 @@ describe('TechNormalizer.resolve: what is left around the technology', () => {
     ['React / Redux', ['react', 'redux']],
     ['Redux and React', ['react', 'redux']],
     ['React & unit tests', ['react', 'unitTests']],
-    ['Back - end', ['backend']],
     ['Scrum \u2014 Agile', ['agile', 'scrum']],
-    ['End - to - end tests', ['e2eTests']],
   ])('%s → %j', (term, expected) => {
     expect(n.resolve(term)).toEqual(expected);
   });
@@ -255,6 +253,8 @@ describe('TechNormalizer.backedBy', () => {
     'No tengo experiencia ni hice backend',
     'Did not have or write unit tests',
     'Colaboré con desarrolladores frontend y backend',
+    'Trabajé con el equipo de diseño, producto y backend',
+    'Worked with the backend, billing and design teams',
     'Rolled the release back - end users kept working',
     'Rolled the release back\u2014end users kept working',
   ])('"%s" states nothing', (text) => {
@@ -270,12 +270,10 @@ describe('TechNormalizer.backedBy', () => {
     ['Improved our team work', ['teamwork']],
     ['Built the backend and mentored engineers', ['backend']],
     ['Did backend and led teams', ['backend']],
-    ['Lideré equipos ágiles y backend', ['backend']],
-    ['Strong team work with designers', ['teamwork']],
+    ['Strong team work together with designers', ['teamwork']],
     ['There were no tests and did backend', ['backend']],
     ['Own the backend and lead teams', ['backend']],
     ['Built the backend, mentoring engineers', ['backend']],
-    ['Trabajé en el equipo de pagos, backend en Node.js', ['backend', 'nodejs']],
     ['No había tests y escribí pruebas unitarias', ['testing', 'unitTests']],
     ['Migrated with no downtime and built the backend', ['backend']],
     ['Built the backend \u2014 mobile developers relied on it', ['backend']],
@@ -284,8 +282,10 @@ describe('TechNormalizer.backedBy', () => {
     expect(backs(text)).toEqual(expected);
   });
 
-  it('when a denial may reach the term, it errs on the side of not proving it', () => {
+  it('when in doubt, it errs on the side of not proving the term', () => {
     expect(backs('No frontend, backend only')).toEqual([]);
+    expect(backs('Lideré un equipo ágil y backend')).toEqual([]);
+    expect(backs('En el equipo de pagos, backend')).toEqual([]);
   });
 
   it('an agile team is a way of working, not somebody else', () => {

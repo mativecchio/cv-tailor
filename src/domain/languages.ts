@@ -61,12 +61,16 @@ const FILLER = set(
 /** What may stand between a language and its level in a text. */
 const LINKS = new Set([...LEVEL_WORDS, ...'level nivel at of de a an un is'.split(' ')]);
 /** "native" before these is about software, not about a language. */
-const SOFTWARE = set('android ios mobile movil app apps application applications module modules development desktop code ui');
-/** In the same clause as a level, they say the user does not have it (yet): "not yet C1", "studying for C1". */
-const NOT_HELD = set(
-  'not no yet aun todavia pending pendiente almost near casi preparing preparando studying estudiando learning aprendiendo ' +
-    'cursando towards toward hacia',
+const SOFTWARE = set(
+  'android ios mobile movil app apps application applications module modules development desktop code ui integration integrations ' +
+    'sdk sdks kotlin swift feature features component components bridge bridges',
 );
+const SKILLS = set('listening reading speaking writing oral comprension lectura escucha escritura');
+/** Besides levels, all a profile level may say. Any other word ("preparing C1", "C1, pending") makes it unclear. */
+const PLAIN = new Set([
+  ...NATIVE, ...LEVEL_WORDS, ...FILLER, ...SKILLS,
+  ...'upper lower full limited working certified certificate certificado cambridge ielts toefl'.split(' '),
+]);
 
 const idsIn = (tokens: string[]) => [...new Set(tokens.flatMap((w) => ID_BY_NAME.get(w) ?? []))];
 
@@ -85,20 +89,13 @@ export function parseLanguage(term: string): LanguageRequirement | null {
   return { id, level: rest.some((w) => LEVEL_WORDS.has(w)) ? 'words' : null };
 }
 
-/** The overall level the profile declares: "B2 (listening C1)" is B2. null if it cannot be compared. */
+/** The overall level the profile declares: "B2 (listening C1)" is B2. null if it is not clear. */
 export function profileLevel(level: string): Level | null {
+  if (!words(level).every((w) => isCefr(w) || PLAIN.has(w))) return null;
   const overall = words(level.replace(/\([^)]*\)/g, ' '));
-  const isNative = (w: string) => NATIVE.has(w) || FILLER.has(w) || /^(?:bilingual|bilingue|proficiency)$/.test(w);
-  if (overall.some((w) => NATIVE.has(w)) && overall.every(isNative)) return 'native';
-
-  const held = (text: string) => {
-    const clauses = text.split(/[,;:.()\u2013\u2014]|\s-\s|\s(?:and|y)\s/).map(words).filter((clause) => clause.length > 0);
-    // "C1, pending" denies the clause before it
-    const isDenial = (clause: string[] = []) => !clause.some(isCefr) && /^(?:not yet|yet|pending|pendiente|aun|todavia)\b/.test(clause.join(' '));
-    return clauses.flatMap((clause, i) => (clause.some((w) => NOT_HELD.has(w)) || isDenial(clauses[i + 1]) ? [] : clause.filter(isCefr)));
-  };
-  const lowest = (levels: Cefr[]) => levels.sort((a, b) => rank(a) - rank(b))[0];
-  return lowest(held(level.replace(/\([^)]*\)/g, ' '))) ?? lowest(held(level)) ?? null;
+  if (overall.some((w) => NATIVE.has(w))) return 'native';
+  const lowest = (tokens: string[]) => tokens.filter(isCefr).sort((a, b) => rank(a) - rank(b))[0];
+  return lowest(overall) ?? (words(level).some((w) => SKILLS.has(w)) ? null : (lowest(words(level)) ?? null));
 }
 
 /** The languages of the profile that meet the requirement. */
@@ -115,7 +112,7 @@ export function languageBacking({ id, level }: LanguageRequirement, languages: M
 
 const names = (text: string, id: string) => idsIn(words(text)).includes(id);
 
-/** Punctuation between a level and a language: the weaker it is, the closer they are. "English - C2, Spanish - Native". */
+/** How far punctuation puts a level from a language. */
 const DISTANCE: Record<string, number> = { '-': 1, ';': 2 };
 
 /** Lower-case words without accents, with a mark from DISTANCE where punctuation or an "and" separates them. */
@@ -126,8 +123,8 @@ const tokensOf = (text: string): string[] =>
     .replace(/\p{M}/gu, '')
     .replace(/([abc][12])\s*\/\s*(?=[abc][12])/g, '$1 ') // "B1/B2"
     .replace(/-(?!\s)|(?<!\s)-/g, ' ')
-    .replace(/[\u2013\u2014)]/g, ' - ')
-    .replace(/[,;.|/\n\u2022\u00b7]|\s(?:and|y|e|&)\s/g, ' ; ')
+    .replace(/[\u2013\u2014]/g, ' - ')
+    .replace(/[,;.|/)\n\u2022\u00b7]|\s(?:and|y|e|&)\s/g, ' ; ')
     .match(/[a-z0-9]+|[;-]/g) ?? [];
 
 /** The language next to position `i` in one direction, and how far its punctuation puts it. */
@@ -143,27 +140,18 @@ function neighbour(tokens: string[], i: number, step: 1 | -1): { id: string; dis
   return null;
 }
 
-/** "native" as a language level: not in "React Native", "native apps" or "English, native integrations". */
-function isNativeLevel(tokens: string[], i: number): boolean {
-  const [previous = '', next = ';'] = [tokens[i - 1], tokens[i + 1]];
-  if (!NATIVE.has(tokens[i]!) || previous === 'react' || SOFTWARE.has(next)) return false;
-  return !(previous in DISTANCE) || next in DISTANCE || isCefr(next) || [NATIVE, LEVEL_WORDS, FILLER, ID_BY_NAME].some((known) => known.has(next));
-}
-
-/** The levels a text gives and the language each one belongs to. Levels in words ("fluent") are not detected. */
-function claimedLevels(text: string): Array<{ level: Level; id: string }> {
+/** The levels a text gives and the language each belongs to: both neighbours if it is not clear. "Fluent" is not detected. */
+function claimedLevels(text: string): Array<{ level: Level; ids: string[] }> {
   const tokens = tokensOf(text);
-  const levelAt = (word: string, i: number): Level | null => (isCefr(word) ? word : isNativeLevel(tokens, i) ? 'native' : null);
-  // As close to both sides: "B2 English C1 French" puts levels first, "English B2 French C1" after
-  const levelFirst = tokens.findIndex((w, i) => levelAt(w, i) !== null) < tokens.findIndex((w) => ID_BY_NAME.has(w));
-
   return tokens.flatMap((word, i) => {
-    const level = levelAt(word, i);
+    const isNativeLevel = NATIVE.has(word) && tokens[i - 1] !== 'react' && !SOFTWARE.has(tokens[i + 1] ?? '');
+    const level: Level | null = isCefr(word) ? word : isNativeLevel ? 'native' : null;
     if (level === null) return [];
     const [left, right] = [neighbour(tokens, i, -1), neighbour(tokens, i, 1)];
-    const goesRight = right !== null && (left === null || right.distance < left.distance || (right.distance === left.distance && levelFirst));
-    const owner = goesRight ? right : left;
-    return owner ? [{ level, id: owner.id }] : [];
+    // Clear when only one is attached to the level, or in "English - B2, Spanish - Native"
+    if (left && right && left.distance < right.distance) return [{ level, ids: [left.id] }];
+    if (left && right && right.distance === 0 && left.distance > 0) return [{ level, ids: [right.id] }];
+    return [{ level, ids: [left, right].flatMap((side) => side?.id ?? []) }];
   });
 }
 
@@ -171,10 +159,15 @@ function claimedLevels(text: string): Array<{ level: Level; id: string }> {
 export function backsLanguageClaims(text: string, id: string, sources: string[], languages: MasterProfile['languages']): boolean {
   if (!names(text, id)) return true;
   if (languageBacking({ id, level: null }, languages).length === 0 && !sources.some((s) => names(s, id))) return false;
-  const stated = sources.flatMap(claimedLevels).filter((s) => s.id === id);
+  const stated = sources.flatMap(claimedLevels);
   return claimedLevels(text)
-    .filter((claim) => claim.id === id)
-    .every(({ level }) => languageBacking({ id, level }, languages).length > 0 || stated.some((s) => rank(s.level) >= rank(level)));
+    .filter((claim) => claim.ids.includes(id))
+    .every(
+      ({ level, ids }) =>
+        languageBacking({ id, level }, languages).length > 0 ||
+        // An unclear level in the source only backs the same words
+        stated.some((s) => (s.ids.length === 1 ? s.ids[0] === id && rank(s.level) >= rank(level) : s.level === level && `${s.ids}` === `${ids}`)),
+    );
 }
 
 export const languageSourceId = (name: string) => `language:${name}`;

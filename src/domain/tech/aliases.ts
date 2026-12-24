@@ -169,8 +169,7 @@ export const TECH_CATALOG: TechEntry[] = [
     variants: ['Teamwork', 'Trabajo en equipo'],
     // Not the verb: "helped the team work faster"
     patterns: [
-      '(?<!\\b(?:help(?:ed|ing|s)?|lets?|makes?|made|making|keeps?|kept|gets?|got|enabl(?:e|ed|es|ing)) (?:(?:the|our|my|a|their|your|whole|entire) ){1,2})' +
-        'team work(?! (?:faster|better|together|remotely|independently)(?![a-z]))',
+      '(?<!\\b(?:help(?:ed|ing|s)?|lets?|makes?|made|making|keeps?|kept|gets?|got|enabl(?:e|ed|es|ing)) (?:(?:the|our|my|a|their|your|whole|entire) ){1,2}(?:\\w+ )?)team work',
     ],
     category: { backedBy: [] },
   },

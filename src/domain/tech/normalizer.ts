@@ -30,17 +30,13 @@ const SEPARATOR = '(?:\\s+|[_\\u00ad-]\\s{0,2})?';
 
 /** Joins two requirements in one term. "backend tests" has none: it is a single requirement. */
 const COORDINATION = /[/,;&+()]|\b(?:and|or|plus|y|e|o|u)\b/i;
-const AND = '\\s*(?:/|&|\\b(?:and|or|y|e|o|u)\\b)\\s*';
-const LINK = `(?:\\s*,\\s*|${AND})`;
+const LINK = '\\s*(?:,|/|&|\\b(?:and|or|y|e|o|u)\\b)\\s*';
 /** A word in a list of teams, but not a verb: "did the backend and led teams". */
-const LISTED = '(?!(?:led|leads?|ran|run|built|taught|grew|manages?|mentors?|\\w+ed|(?!marketing|testing|engineering)\\w+ing)\\b)[\\w-]+';
-const DISCIPLINE = '(?:front-?end|back-?end|full-?stack|testing|qa|mobile|movil|web|android|ios|data|devops)';
-/** "equipo backend", "equipos de diseño y backend". In "en el equipo de pagos, backend en Node" it is one's own. */
+const LISTED =
+  '(?!(?:led|leads?|ran|run|built|taught|grew|manages?|mentors?|(?:lead|manag|mentor|coach|train|help|support)ing|\\w+ed)\\b)[\\w-]+';
+/** "equipo backend", "equipos de diseño y backend". */
 const PEOPLE_BEFORE = new RegExp(
-  '\\b(?:' +
-    `(?:equipo|departamento) (?:(?:de|del) )?(?:${LISTED}${AND}){0,3}|` +
-    `(?:equipos|departamentos|desarrollador(?:es|as)|ingenier[oa]s) (?:(?:de|del) (?:${LISTED}${LINK}){0,3}|(?:${DISCIPLINE}${LINK}){0,3})` +
-    ')$',
+  `\\b(?:equipos?|departamentos?|desarrollador(?:es|as)|ingenier[oa]s) (?:(?:de|del) )?(?:${LISTED}${LINK}){0,3}$`,
   'i',
 );
 /** "backend team", "backend and design teams". Only the plural for roles: "Backend developer" is one's own. */
@@ -151,9 +147,8 @@ export class TechNormalizer {
    * says anything else besides them and filler: "Java with Docker" is not Docker.
    */
   resolve(term: string): string[] {
-    // In a term as short as this, " - " is a hyphen: "Back - end"
-    const folded = fold(term.normalize('NFC')).replace(/\s+-\s+/g, '-');
-    const mentions = this.findMentions(folded);
+    const folded = fold(term.normalize('NFC'));
+    const mentions = this.findMentions(term);
     const generic = mentions.map((m) => this.isCategory(m.canonical));
     const isFiller = (word: string) => FILLER_WORDS.has(word) || (word === 'apis' && !generic.includes(true));
 

@@ -66,9 +66,9 @@ host/
 - [x] Las tecnologías se leen también dentro de una `extraSkill`: "JavaScript (ES6+)" respalda JavaScript.
 - [x] Un término de la oferta con palabras de relleno resuelve a su tecnología ("experience with React"); con cualquier otra palabra, no ("Java with Docker" no es Docker). La lista de relleno es cerrada (`FILLER_WORDS`).
 - [x] Un término con dos requisitos ("React / Redux") necesita los dos; con uno solo no hay evidencia.
-- [x] Idiomas: "Inglés B2" se cumple con `languages`, con nombres en español e inglés y nivel igual o superior. "B2 (listening C1)" es B2. Un nivel en palabras ("fluent") solo lo cumple un nativo.
+- [x] Idiomas: "Inglés B2" se cumple con `languages`, con nombres en español e inglés y nivel igual o superior. "B2 (listening C1)" es B2; un nivel que no está claro ("preparing C1") no cuenta. Un nivel en palabras ("fluent") solo lo cumple un nativo.
 - [x] Términos genéricos en español e inglés (testing, backend, code review, Scrum, buenas prácticas…): cuentan si el perfil los dice. Solo testing, tests unitarios, e2e y de front, y las bases de datos relacionales se prueban también con tecnologías concretas, en una lista cerrada (`category.backedBy`). Negarlos ("no backend") o hablar de otros ("the backend team") no los respalda.
-- [x] El guard acepta un término genérico o un idioma que pide la oferta solo si el matcher lo daría por respaldado con esa fuente. Copiar tal cual lo que dice la fuente siempre vale.
+- [x] El guard acepta un término genérico o un idioma que pide la oferta solo si el matcher lo daría por respaldado con esa fuente. Copiar tal cual lo que dice la fuente siempre vale. Ante la duda (de quién es el equipo, qué se niega, a qué idioma va un nivel), no se da por respaldado: un ✗ de más se ve y se corrige; un ✓ de más acaba en el CV.
 - [x] El guard rechaza bullets sin fuente, bullets colocados en otra experiencia y tecnologías inventadas.
 - [x] El guard rechaza también los requisitos de la oferta que la fuente no respalda, aunque no estén en el catálogo.
 - [x] Los términos fuera del catálogo se buscan como palabra completa: "Java" no se da por cumplido con "JavaScript".

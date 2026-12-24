@@ -33,37 +33,36 @@ describe('parseLanguage', () => {
 
 describe('profileLevel', () => {
   it.each([
+    ['B2', 'b2'],
     ['B2 (listening C1)', 'b2'],
-    ['Professional (C1)', 'c1'],
     ['B1/B2', 'b1'],
+    ['Professional (C1)', 'c1'],
+    ['Upper intermediate (B2)', 'b2'],
+    ['C1 professional working proficiency', 'c1'],
+    ['B2 - Cambridge certificate', 'b2'],
     ['Native', 'native'],
     ['Nativo', 'native'],
     ['Native (C2)', 'native'],
-    ['near-native', null],
-    ['good', null],
     ['Native or bilingual proficiency', 'native'],
-    ['Preparing C1', null],
-    ['Preparing for C1', null],
-    ['not C1 yet', null],
-    ['C1 pending', null],
-    ['Studying for C1', null],
-    ['Estudiando el C1', null],
-    ['Not yet C1', null],
-    ['Aún no tengo C1', null],
-    ['C1 not passed', null],
-    ['C1, pending', null],
-    ['C1 - not yet', null],
-    ['B2 and preparing C1', 'b2'],
-    ['B2 \u2013 preparing C1', 'b2'],
-    ['C1 professional working proficiency', 'c1'],
-    ['B2, not yet C1', 'b2'],
-    ['Learning (A2)', 'a2'],
-    ['Studying, B1', 'b1'],
-    ['B2, not certified', 'b2'],
-    ['B2, preparing C1', 'b2'],
-    ['Upper intermediate (B2)', 'b2'],
   ])('%s → %s', (level, expected) => {
     expect(profileLevel(level)).toBe(expected);
+  });
+
+  it.each([
+    'good',
+    'near-native',
+    'Good (listening C1)',
+    'Preparing C1',
+    'Working on C1',
+    'Estudiando el C1',
+    'Pending: C1',
+    'C1 (pending)',
+    'C1, not yet',
+    'C1 \u2013 preparing',
+    'Aún no tengo C1',
+    'B2, preparing C1',
+  ])('%s is not a clear level', (level) => {
+    expect(profileLevel(level)).toBeNull();
   });
 });
 
