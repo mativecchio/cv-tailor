@@ -141,6 +141,8 @@ describe('inventionFinder and matchRequirements follow the same rule', () => {
     ['English', 'Led calls in C1 French', 'English (fluent, C2) - French (B1)', 'unsupported-requirement'],
     ['English', 'Led calls in native Spanish', 'English, C2 - Spanish, B1', 'unsupported-requirement'],
     ['English', 'Led calls', 'English - Native (UK)', 'unsupported-requirement'],
+    ['Italian', 'Spoke B1 Italian', 'English: B2 (listening C1). Italian: B1', 'ok'],
+    ['Italian', 'Spoke B1 Italian', 'English: B2. Italian: C1', 'unsupported-requirement'],
     ['English', 'Led calls', 'English, native since birth', 'unsupported-requirement'],
     ['English', 'Led calls', 'Level C2 | English', 'unsupported-requirement'],
     ['English', 'Led calls', 'English level, C2', 'unsupported-requirement'],

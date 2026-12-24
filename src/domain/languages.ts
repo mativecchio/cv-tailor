@@ -146,7 +146,8 @@ function claimedLevels(text: string): Array<{ level: Level; ids: string[] }> {
   return tokens.flatMap((word, i) => {
     const isNativeLevel = NATIVE.has(word) && tokens[i - 1] !== 'react' && !SOFTWARE.has(tokens[i + 1] ?? '');
     const level: Level | null = isCefr(word) ? word : isNativeLevel ? 'native' : null;
-    if (level === null) return [];
+    // In "English: B2 (listening C1). Italian: B1", C1 is the level of a skill
+    if (level === null || SKILLS.has(tokens[i - 1] ?? '')) return [];
     const [left, right] = [neighbour(tokens, i, -1), neighbour(tokens, i, 1)];
     // Clear when only one is attached to the level, or in "English - B2, Spanish - Native"
     if (left && right && left.distance < right.distance) return [{ level, ids: [left.id] }];
