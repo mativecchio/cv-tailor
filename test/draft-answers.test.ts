@@ -102,6 +102,13 @@ describe('guardDraftedAnswers', () => {
     ]);
   });
 
+  it('checks languages the posting asks for against the level in the profile', () => {
+    const asked = (term: string) => matchRequirements({ ...posting, requirements: [{ term, priority: 'must' }] }, profile);
+    const answer = (level: string) => [{ key: 'a', answer: `I work daily in English ${level}.` }];
+    expect(guardDraftedAnswers(answer('B2'), [q('a')], profile, asked('Inglés B2'))[0]?.status).toBe('drafted');
+    expect(guardDraftedAnswers(answer('C1'), [q('a')], profile, asked('Inglés C1'))[0]).toMatchObject({ status: 'rejected', detail: 'Inglés C1' });
+  });
+
   it('cuts a draft over the maxlength, and guards only the kept text', () => {
     const answer = 'I built booking flows in ReactJS. I also ship GraphQL APIs.';
     expect(guard([{ key: 'a', answer }], [q('a', { maxLength: 40 })])).toEqual([

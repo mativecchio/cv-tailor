@@ -4,7 +4,7 @@ Extensión de Chrome que, desde una oferta abierta en el navegador, genera un CV
 
 ## Principios
 
-1. **Nunca inventar.** Cada bullet del CV generado referencia un `sourceId` del perfil maestro. Si menciona una tecnología que no está en su bullet fuente ni en `extraSkills`, se descarta (`guardTailoredCV`).
+1. **Nunca inventar.** Cada bullet del CV generado referencia un `sourceId` del perfil maestro. Si menciona una tecnología que no está en su bullet fuente ni en `extraSkills`, se descarta (`guardTailoredCV`). El matcher y el guard comparten la regla de qué respalda qué (`TechNormalizer.backedBy`, `languageBacking`).
 2. **Hablar el idioma del ATS.** Usar la forma literal de la oferta ("React-Native", "TS") y añadir una variante entre paréntesis una sola vez. Nada de keywords ocultas ni listas de sinónimos.
 3. **Humano en el loop.** Nada se envía solo. El submit lo pulsa siempre el usuario.
 4. **Determinista donde se pueda.** El LLM extrae y redacta. El matching, la validación y el score son código puro con tests.
@@ -18,7 +18,9 @@ src/
   domain/
     model.ts                 JobPosting, MasterProfile, RequirementMatch, TailoredCV
     tech/aliases.ts          catálogo de tecnologías y variantes
-    tech/normalizer.ts       findMentions, resolve, containsLiteral, formatForCv
+    tech/normalizer.ts       findMentions, resolve, backedBy, containsLiteral, formatForCv
+    languages.ts             idiomas y niveles: requisito de la oferta × perfil
+    text.ts                  comparar texto por palabras completas
     requirement-matcher.ts   oferta × perfil → RequirementMatch[]
     cv/tailored-cv-guard.ts  anti-alucinación
     cv/cv-file-name.ts       nombre del PDF
@@ -60,7 +62,13 @@ host/
 - [x] Las variantes de una tecnología resuelven al mismo canónico (React.js, ReactJS y "react js" → `react`).
 - [x] Las siglas ambiguas (TS, RN, Node, SOLID…) solo cuentan en mayúsculas exactas y como palabra completa.
 - [x] "React Native" no cuenta también como "React" (gana la coincidencia más larga).
-- [x] Un requisito solo es `inProfile` si hay un bullet o una `extraSkill` que lo respalde.
+- [x] Un requisito solo es `inProfile` si hay un bullet, una `extraSkill` o un idioma del perfil que lo respalde.
+- [x] Las tecnologías se leen también dentro de una `extraSkill`: "JavaScript (ES6+)" respalda JavaScript.
+- [x] Un término de la oferta con palabras de relleno resuelve a su tecnología ("experience with React"); con cualquier otra palabra, no ("Java with Docker" no es Docker). La lista de relleno es cerrada (`FILLER_WORDS`).
+- [x] Un término con dos requisitos ("React / Redux") necesita los dos; con uno solo no hay evidencia.
+- [x] Idiomas: "Inglés B2" se cumple con `languages`, con nombres en español e inglés y nivel igual o superior. "B2 (listening C1)" es B2; un nivel que no está claro ("preparing C1") no cuenta. Un nivel en palabras ("fluent") solo lo cumple un nativo.
+- [x] Términos genéricos en español e inglés (testing, backend, code review, Scrum, buenas prácticas…): cuentan si el perfil los dice. Solo testing, tests unitarios, e2e y de front, y las bases de datos relacionales se prueban también con tecnologías concretas, en una lista cerrada (`category.backedBy`). Negarlos ("no backend") o hablar de otros ("the backend team") no los respalda.
+- [x] El guard acepta un término genérico o un idioma que pide la oferta solo si el matcher lo daría por respaldado con esa fuente. Copiar tal cual lo que dice la fuente siempre vale. Ante la duda (de quién es el equipo, qué se niega, a qué idioma va un nivel), no se da por respaldado: un ✗ de más se ve y se corrige; un ✓ de más acaba en el CV.
 - [x] El guard rechaza bullets sin fuente, bullets colocados en otra experiencia y tecnologías inventadas.
 - [x] El guard rechaza también los requisitos de la oferta que la fuente no respalda, aunque no estén en el catálogo.
 - [x] Los términos fuera del catálogo se buscan como palabra completa: "Java" no se da por cumplido con "JavaScript".

@@ -33,13 +33,14 @@ export function scoreAgainstPosting(
     if (normalizer.containsLiteral(cvText, match.postingForm)) return { match, status: { kind: 'literal' } };
 
     if (match.known) {
-      const other = mentions.find((m) => m.canonical === match.canonical);
-      if (other) {
+      const parts = normalizer.resolve(match.postingForm);
+      const forms = parts.flatMap((part) => mentions.find((m) => m.canonical === part)?.form ?? []);
+      if (parts.length > 0 && forms.length === parts.length) {
         return {
           match,
           status: {
             kind: 'variant',
-            foundAs: other.form,
+            foundAs: forms.join(', '),
             suggestion: normalizer.formatForCv(match.canonical, match.postingForm),
           },
         };

@@ -2,6 +2,7 @@ import { LLMError, type LLMErrorKind, PageReadError, ProfileError, type SessionS
 import type { Analysis, Review, TailorCvForPosting } from '../../application/tailor-cv-for-posting';
 import type { ScoredRequirement } from '../../domain/ats-scorer';
 import type { Rejection } from '../../domain/cv/tailored-cv-guard';
+import { languageSourceId } from '../../domain/languages';
 import type { MasterProfile, Priority, RequirementMatch, TailoredCV } from '../../domain/model';
 
 export interface TailorDeps {
@@ -85,7 +86,12 @@ export const requirementsByPriority = (matches: RequirementMatch[], priority: Pr
 /** Dónde aparece el requisito en el perfil. */
 export function evidence(match: RequirementMatch, profile: MasterProfile): string[] {
   const bullets = profile.experiences.flatMap((e) => e.bullets).filter((b) => match.sourceIds.includes(b.id));
-  return [...bullets.map((b) => b.text), ...(match.sourceIds.includes('extra-skill') ? ['En las skills de tu perfil'] : [])];
+  const languages = profile.languages.filter((l) => match.sourceIds.includes(languageSourceId(l.name)));
+  return [
+    ...bullets.map((b) => b.text),
+    ...(match.sourceIds.includes('extra-skill') ? ['En las skills de tu perfil'] : []),
+    ...languages.map((l) => `${l.name}: ${l.level}`),
+  ];
 }
 
 /** Qué hacer con un requisito que el ATS no encontraría; null si ya aparece. */

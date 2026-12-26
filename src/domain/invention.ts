@@ -1,8 +1,9 @@
+import { backsLanguageClaims, languageBacking, parseLanguage } from './languages';
 import type { MasterProfile, RequirementMatch } from './model';
-import { mentionsTerm } from './requirement-matcher';
 import type { TechNormalizer } from './tech/normalizer';
+import { mentionsTerm } from './text';
 
-/** `unsupported-requirement`: a posting requirement, outside the catalogue, that the evidence does not back. */
+/** `unsupported-requirement`: something the posting asks for, other than a catalogued technology, that the evidence does not back. */
 export type InventionReason = 'invented-tech' | 'unsupported-requirement';
 
 export interface Invention {
@@ -12,9 +13,10 @@ export interface Invention {
 
 /**
  * The anti-invention rule shared by the CV guard and the drafted answers: generated text may only
- * mention catalogued technologies (`tech/aliases.ts`) and uncatalogued posting requirements that
- * `evidence` or the profile's extraSkills back. It does not detect other inventions, such as
- * inflated figures.
+ * mention catalogued technologies (`tech/aliases.ts`) and posting requirements that `evidence`, the
+ * profile's extraSkills or its languages back. What backs what is the matcher's rule
+ * (`TechNormalizer.backedBy`, `languageBacking`). Generic terms ("testing") are only checked when
+ * the posting asks for them. It does not detect other inventions, such as inflated figures.
  *
  * Returns a function that gives the first thing `text` mentions without backing.
  */
@@ -23,16 +25,34 @@ export function inventionFinder(
   matches: RequirementMatch[],
   normalizer: TechNormalizer,
 ): (text: string, evidence: string[]) => Invention | undefined {
-  const uncataloguedTerms = matches.filter((m) => !m.known).map((m) => m.postingForm);
+  const asked = new Set(matches.flatMap((m) => normalizer.resolve(m.postingForm)));
+  const uncatalogued = matches.filter((m) => !m.known).map((m) => ({ ...m, language: parseLanguage(m.postingForm) }));
 
   return (text, evidence) => {
     const allowed = [...evidence, ...profile.extraSkills];
-    const techs = new Set(allowed.flatMap((t) => normalizer.findMentions(t).map((m) => m.canonical)));
-    const tech = normalizer.findMentions(text).find((m) => !techs.has(m.canonical));
+    const backed = new Set(allowed.flatMap((t) => [...normalizer.backedBy(t)]));
+    const mentions = normalizer.findMentions(text);
+    const tech = mentions.find((m) => !normalizer.isCategory(m.canonical) && !backed.has(m.canonical));
     if (tech) return { reason: 'invented-tech', detail: tech.form };
 
-    const term = uncataloguedTerms.find((t) => mentionsTerm(text, t) && !allowed.some((a) => mentionsTerm(a, t)));
-    return term === undefined ? undefined : { reason: 'unsupported-requirement', detail: term };
+    // "Worked with the backend team" claims no backend: it only needs the source to say so too
+    const named = new Set(allowed.flatMap((t) => normalizer.findMentions(t).map((m) => m.canonical)));
+    const claimed = new Set(normalizer.findClaims(text).map((m) => m.canonical));
+    const generic = mentions.find(
+      ({ canonical }) =>
+        normalizer.isCategory(canonical) &&
+        normalizer.backing(canonical).some((c) => asked.has(c)) &&
+        !backed.has(canonical) &&
+        (claimed.has(canonical) || !named.has(canonical)),
+    );
+    if (generic) return { reason: 'unsupported-requirement', detail: generic.form };
+
+    const term = uncatalogued.find(({ postingForm, language }) => {
+      if (language && !backsLanguageClaims(text, language.id, allowed, profile.languages)) return true;
+      const declared = language !== null && languageBacking(language, profile.languages).length > 0;
+      return !declared && mentionsTerm(text, postingForm) && !allowed.some((a) => mentionsTerm(a, postingForm));
+    });
+    return term && { reason: 'unsupported-requirement', detail: term.postingForm };
   };
 }
 

@@ -47,11 +47,11 @@ export interface MasterProfile {
 
 // ---------- Matching ----------
 export interface RequirementMatch {
-  canonical: string; // "reactNative" o slug si es desconocido
-  known: boolean; // está en el diccionario de tecnologías
+  canonical: string; // "reactNative", "react+redux", "language:english:b2", or a slug if unknown
+  known: boolean; // every part of the term is in the catalogue (tech/aliases.ts)
   postingForm: string; // "React-Native"
   priority: Priority;
-  sourceIds: string[]; // bullets que lo respaldan ("extra-skill" si viene de extraSkills)
+  sourceIds: string[]; // bullets that back it, "extra-skill" or "language:English"; empty if any part is missing
   inProfile: boolean;
 }
 

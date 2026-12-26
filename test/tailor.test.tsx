@@ -126,6 +126,14 @@ describe('Analizar', () => {
     expect(tailorCV).not.toHaveBeenCalled();
   });
 
+  it('shows the language and level of the profile as evidence', async () => {
+    const { click, extractPosting } = setup();
+    extractPosting.mockResolvedValue({ ...posting, requirements: [{ term: 'Inglés B1', priority: 'must' }] });
+    await click('Analizar oferta');
+    const [item] = within(await screen.findByRole('list', { name: 'Imprescindibles' })).getAllByRole('listitem');
+    expect(item?.textContent).toMatch(/✓.*Inglés B1.*English: B2/);
+  });
+
   it('si la página no tiene requisitos, no ofrece generar el CV', async () => {
     const { click, extractPosting } = setup();
     extractPosting.mockResolvedValue({ ...posting, requirements: [] });
